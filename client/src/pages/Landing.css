@@ -86,9 +86,6 @@
 .landing-footer nav { display: flex; align-items: flex-start; gap: 28px; flex-wrap: wrap; color: #465359; font-size: .87rem; font-weight: 650; }
 .landing-footer-bottom { margin-top: 53px; padding-top: 18px; border-top: 1px solid var(--landing-line); color: #68747a; font-family: 'Courier New', Courier, monospace; font-size: .73rem; }
 .legal-page { display: flex; flex-direction: column; }
-.legal-content { flex: 1; padding-block: 90px; }
-.legal-content h1 { font-size: clamp(2.5rem, 5vw, 4rem); letter-spacing: -.05em; }
-.legal-content p { max-width: 590px; margin-bottom: 26px; color: var(--landing-muted); }
 .landing :focus-visible { outline: 3px solid #b44322; outline-offset: 4px; }
 html { scroll-behavior: smooth; }
 
