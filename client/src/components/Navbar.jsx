@@ -5,7 +5,7 @@ export default function Navbar() {
 
     return (
         <header className="navbar">
-            <h1>Job Tracker</h1>
+            <div className="navbar-brand"><img src="/logo.svg" alt="" /><h1>JobTracker</h1></div>
             <div>
                 <span>{user?.name}</span>
                 <button onClick={logout}>Log out</button>

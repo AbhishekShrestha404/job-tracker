@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+
+    <linearGradient id="lensFill" x1="20%" y1="15%" x2="80%" y2="85%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="65%" stop-color="#F2F8FE" />
+      <stop offset="100%" stop-color="#DFEEFC" />
+    </linearGradient>
+
+
+    <linearGradient id="rimGrad" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#0E4A86" />
+      <stop offset="50%" stop-color="#062B54" />
+      <stop offset="100%" stop-color="#041D3B" />
+    </linearGradient>
+
+
+    <linearGradient id="handleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A3A6B" />
+      <stop offset="100%" stop-color="#031A34" />
+    </linearGradient>
+
+
+    <clipPath id="lensClip">
+      <circle cx="222" cy="216" r="134" />
+    </clipPath>
+  </defs>
+
+
+  <g transform="translate(56, 56) scale(0.76)">
+
+    <g fill="#9FB6CE" opacity="0.55" transform="translate(0, 14)">
+      <circle cx="222" cy="216" r="158" />
+      <line x1="334" y1="328" x2="432" y2="426" stroke="#9FB6CE" stroke-width="50" stroke-linecap="round" />
+    </g>
+
+
+    <line x1="320" y1="314" x2="365" y2="359" stroke="#08325E" stroke-width="28" stroke-linecap="round" />
+
+
+    <line x1="364" y1="358" x2="432" y2="426" stroke="url(#handleGrad)" stroke-width="50" stroke-linecap="round" />
+
+    <line x1="368" y1="348" x2="424" y2="404" stroke="#2D74B8" stroke-width="7" stroke-linecap="round" opacity="0.65" />
+
+
+    <circle cx="222" cy="216" r="158" fill="url(#rimGrad)" />
+
+    <path d="M 110 104 A 158 158 0 0 1 334 104" fill="none" stroke="#2B72B8" stroke-width="6" stroke-linecap="round" opacity="0.55" />
+
+
+    <circle cx="222" cy="216" r="134" fill="url(#lensFill)" />
+
+
+    <g clip-path="url(#lensClip)">
+
+      <path d="M 115 130 C 165 85, 275 85, 325 130 C 275 110, 165 110, 115 130 Z" fill="#FFFFFF" opacity="0.8" />
+
+
+      <rect x="148" y="136" width="148" height="196" rx="14" fill="#FFFFFF" />
+
+      <path d="M 176 142 H 160 C 153.4 142 148 147.4 148 154 V 314 C 148 320.6 153.4 326 160 326 H 284 C 290.6 326 296 320.6 296 314 V 154 C 296 147.4 290.6 142 284 142 H 268" fill="none" stroke="#062B54" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+
+
+      <circle cx="222" cy="118" r="15" fill="#062B54" />
+      <circle cx="222" cy="118" r="6" fill="#F2F8FE" />
+      <rect x="180" y="126" width="84" height="28" rx="8" fill="#062B54" />
+
+
+      <rect x="169" y="172" width="26" height="26" rx="5" fill="#F7941D" />
+      <path d="M 174 185 L 181 192 L 198 173" fill="none" stroke="#062B54" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+      <line x1="214" y1="178" x2="262" y2="178" stroke="#9DB5C9" stroke-width="6.5" stroke-linecap="round" />
+      <line x1="214" y1="191" x2="275" y2="191" stroke="#9DB5C9" stroke-width="6.5" stroke-linecap="round" />
+
+
+      <rect x="169" y="216" width="26" height="26" rx="5" fill="#1EB980" />
+      <path d="M 174 229 L 181 236 L 198 217" fill="none" stroke="#062B54" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+      <line x1="214" y1="222" x2="262" y2="222" stroke="#9DB5C9" stroke-width="6.5" stroke-linecap="round" />
+      <line x1="214" y1="235" x2="275" y2="235" stroke="#9DB5C9" stroke-width="6.5" stroke-linecap="round" />
+
+
+      <rect x="171" y="262" width="22" height="22" rx="4" fill="#FFFFFF" stroke="#9DB5C9" stroke-width="4.5" />
+      <line x1="214" y1="266" x2="262" y2="266" stroke="#9DB5C9" stroke-width="6.5" stroke-linecap="round" />
+      <line x1="214" y1="279" x2="275" y2="279" stroke="#9DB5C9" stroke-width="6.5" stroke-linecap="round" />
+    </g>
+  </g>
+</svg>

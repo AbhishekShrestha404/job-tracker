@@ -9,7 +9,7 @@ export default function Register() {
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
-    if (user) return <Navigate to="/" replace />;
+    if (user) return <Navigate to="/app" replace />;
 
     const handleChange = (e) =>
         setForm({ ...form, [e.target.name]: e.target.value });
@@ -20,7 +20,7 @@ export default function Register() {
         setSubmitting(true);
         try {
             await register(form.name, form.email, form.password);
-            navigate('/');
+            navigate('/app');
         } catch (err) {
             setError(err.response?.data?.message || 'Something went wrong');
         } finally {

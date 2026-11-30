@@ -38,6 +38,18 @@ body {
   margin: 0;
 }
 
+.navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.navbar-brand img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
 .navbar span {
   margin-right: 1rem;
 }
