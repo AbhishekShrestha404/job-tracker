@@ -25,12 +25,12 @@ export async function login(req, res, next) {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
             return res.status(400).json({ message: 'Email and password are required' });
         }
 
         // password has select:false, so ask for it explicitly
-        const user = await User.findOne({ email }).select('+password');
+        const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
 
         if (!user || !(await user.matchPassword(password))) {
             // same message for both cases, so attackers can't tell which emails exist

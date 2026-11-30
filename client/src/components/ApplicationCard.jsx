@@ -3,7 +3,7 @@ import { getDeadlineInfo } from '../utils/deadline';
 const isSafeUrl = (url) => /^https?:\/\//i.test(url);
 
 export default function ApplicationCard({ application, onEdit, onDelete, overlay }) {
-    const { company, role, deadline, jobUrl, notes } = application;
+    const { company, role, deadline, jobUrl, notes, status } = application;
     const deadlineInfo = getDeadlineInfo(deadline, status);
 
     return (
