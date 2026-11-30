@@ -1,69 +1,67 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/AuthLayout';
 
 export default function Register() {
-    const { user, register } = useAuth();
+    const { user, loading, register } = useAuth();
     const navigate = useNavigate();
-    const [form, setForm] = useState({ name: '', email: '', password: '' });
+    const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '' });
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
+    if (loading) return <p className="center">Loading...</p>;
     if (user) return <Navigate to="/app" replace />;
 
-    const handleChange = (e) =>
-        setForm({ ...form, [e.target.name]: e.target.value });
+    const handleChange = (event) => {
+        setForm({ ...form, [event.target.name]: event.target.value });
+        if (error) setError('');
+    };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (submitting) return;
+        const firstName = form.firstName.trim();
+        const lastName = form.lastName.trim();
+        if (!firstName || !lastName) {
+            setError('Enter your first and last name.');
+            return;
+        }
+        if (form.password !== form.confirmPassword) {
+            setError('Passwords do not match.');
+            return;
+        }
         setError('');
         setSubmitting(true);
         try {
-            await register(form.name, form.email, form.password);
-            navigate('/app');
+            await register(`${firstName} ${lastName}`, form.email.trim(), form.password);
+            navigate('/app', { replace: true });
         } catch (err) {
-            setError(err.response?.data?.message || 'Something went wrong');
+            setError(err.response?.data?.message || 'Could not create your account. Please try again.');
         } finally {
             setSubmitting(false);
         }
     };
 
     return (
-        <main className="auth-card">
-            <h2>Create account</h2>
-            {error && <p className="error">{error}</p>}
-            <form onSubmit={handleSubmit}>
-                <input
-                    name="name"
-                    placeholder="Name"
-                    value={form.name}
-                    onChange={handleChange}
-                    required
-                />
-                <input
-                    type="email"
-                    name="email"
-                    placeholder="Email"
-                    value={form.email}
-                    onChange={handleChange}
-                    required
-                />
-                <input
-                    type="password"
-                    name="password"
-                    placeholder="Password (min 8 characters)"
-                    value={form.password}
-                    onChange={handleChange}
-                    minLength={8}
-                    required
-                />
-                <button disabled={submitting}>
-                    {submitting ? 'Creating...' : 'Register'}
-                </button>
+        <AuthLayout variant="register" title="Create your account" description="Start keeping your applications and next steps together.">
+            <form className="auth-form" onSubmit={handleSubmit}>
+                {error && <p className="auth-form-error" role="alert">{error}</p>}
+                <div className="auth-name-row">
+                    <div className="auth-field"><label htmlFor="register-first-name">First name</label><input id="register-first-name" name="firstName" autoComplete="given-name" value={form.firstName} onChange={handleChange} maxLength={25} required /></div>
+                    <div className="auth-field"><label htmlFor="register-last-name">Last name</label><input id="register-last-name" name="lastName" autoComplete="family-name" value={form.lastName} onChange={handleChange} maxLength={24} required /></div>
+                </div>
+                <div className="auth-field"><label htmlFor="register-email">Email address</label><input id="register-email" type="email" name="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={handleChange} required /></div>
+                <div className="auth-field">
+                    <label htmlFor="register-password">Password</label>
+                    <div className="auth-password-wrap"><input id="register-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={handleChange} minLength={8} required /><button className="auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+                </div>
+                <div className="auth-field"><label htmlFor="register-confirm-password">Confirm password</label><input id="register-confirm-password" type={showPassword ? 'text' : 'password'} name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={handleChange} minLength={8} required /></div>
+                <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? 'Creating account…' : 'Create account'}</button>
             </form>
-            <p>
-                Already have an account? <Link to="/login">Log in</Link>
-            </p>
-        </main>
+            <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>
+            <p className="auth-legal-links">Read our <Link to="/privacy">Privacy Policy</Link> and <Link to="/terms">Terms of Service</Link>.</p>
+        </AuthLayout>
     );
 }
