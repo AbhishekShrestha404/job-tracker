@@ -2,12 +2,12 @@
 
 A full-stack Kanban board for tracking job applications: statuses, deadlines, and notes in one place. I built it to manage my own job search.
 
-**Live demo:** https://YOUR-APP.vercel.app
-**Demo login:** demo@example.com / YOUR-DEMO-PASSWORD
+**Live demo:** (https://track-my-job-2026.vercel.app/)
+**Demo login:** me@example.com / password@1234
 > The API runs on a free tier and sleeps when idle, so the first load can take up to a minute.
 
-![Board screenshot](docs/board.png)
-![Drag and drop demo](docs/demo.gif)
+<img width="1536" height="856" alt="image" src="https://github.com/user-attachments/assets/875a8203-2b18-473c-b3b7-7e40efe9ede9" />
+
 
 ## Features
 - Register/login with JWT authentication and hashed passwords
