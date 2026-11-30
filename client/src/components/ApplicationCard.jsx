@@ -11,14 +11,14 @@ function formatSalary({ salaryMin, salaryMax, salaryCurrency, salaryPeriod, sala
     return `${salaryCurrency || ''} ${range}${salaryPeriod ? ` / ${salaryPeriod}` : ''}`.trim();
 }
 
-export default function ApplicationCard({ application, onEdit, onDelete, overlay }) {
+export default function ApplicationCard({ application, onEdit, onDelete, onView, overlay }) {
     const { company, role, location, deadline, jobUrl, notes, status } = application;
     const deadlineInfo = getDeadlineInfo(deadline, status);
     const salary = formatSalary(application);
 
     return (
         <article className={`card ${overlay ? 'overlay' : ''}`}>
-            <h4>{role}</h4>
+            <h4>{overlay ? role : <button className="card-title" type="button" onClick={() => onView(application)}>{role}</button>}</h4>
             <p className="role">{company}</p>
             {location && <p className="card-meta">{location}</p>}
             {salary && <p className="card-meta">{salary}</p>}
@@ -29,6 +29,7 @@ export default function ApplicationCard({ application, onEdit, onDelete, overlay
 
             {!overlay && (
                 <div className="card-actions">
+                    <button className="link" type="button" onClick={() => onView(application)}>Details</button>
                     {jobUrl && isSafeUrl(jobUrl) && (
                         <a href={jobUrl} target="_blank" rel="noreferrer">Link</a>
                     )}

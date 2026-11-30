@@ -166,6 +166,19 @@ button:disabled {
   margin: 0 0 0.2rem;
 }
 
+.card-title {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-title:hover, .card-title:focus-visible { text-decoration: underline; }
+
 .card p {
   margin: 0.2rem 0;
   font-size: 0.9rem;
@@ -289,6 +302,29 @@ button.link.danger {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.application-details { max-width: 680px; }
+.details-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.details-header h2 { margin: 0; }
+.details-eyebrow { margin: 0 0 0.3rem; color: #666; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.details-company { margin: 0.3rem 0 0; color: #555; }
+.details-status { display: flex; align-items: center; gap: 0.75rem; margin: 1.25rem 0; }
+.details-status label { font-weight: 600; }
+.details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; }
+.details-grid div { padding: 0.75rem; background: #f5f6fa; border-radius: 6px; min-width: 0; }
+.details-grid dt { font-size: 0.8rem; color: #666; }
+.details-grid dd { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.details-section { margin-top: 1.25rem; }
+.details-section h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.details-section p { margin: 0 0 0.5rem; }
+.details-url { overflow-wrap: anywhere; }
+.details-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.details-record { margin-top: 1.25rem; }
+.details-actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+@media (max-width: 520px) {
+  .details-grid { grid-template-columns: 1fr; }
+  .details-actions { flex-direction: column; }
 }
 
 button.secondary {

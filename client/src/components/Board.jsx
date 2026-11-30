@@ -22,7 +22,7 @@ const findContainer = (columns, id) => {
     );
 };
 
-export default function Board({ columns, setColumns, dragDisabled, onCommit, onEdit, onDelete }) {
+export default function Board({ columns, setColumns, dragDisabled, onCommit, onEdit, onDelete, onView }) {
     const [activeId, setActiveId] = useState(null);
 
     const sensors = useSensors(
@@ -117,6 +117,7 @@ export default function Board({ columns, setColumns, dragDisabled, onCommit, onE
                         dragDisabled={dragDisabled}
                         onEdit={onEdit}
                         onDelete={onDelete}
+                        onView={onView}
                     />
                 ))}
             </div>

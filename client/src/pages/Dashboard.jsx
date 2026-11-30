@@ -3,6 +3,7 @@ import api from '../api/client';
 import Navbar from '../components/Navbar';
 import Board from '../components/Board';
 import ApplicationForm from '../components/ApplicationForm';
+import ApplicationDetails from '../components/ApplicationDetails';
 import { COLUMNS } from '../constants';
 
 const groupByStatus = (apps) => {
@@ -20,6 +21,7 @@ export default function Dashboard() {
     const [error, setError] = useState('');
     // null = modal closed, {} = adding new, application object = editing
     const [editing, setEditing] = useState(null);
+    const [selected, setSelected] = useState(null);
     const [search, setSearch] = useState('');
 
     const query = search.trim().toLowerCase();
@@ -69,10 +71,17 @@ export default function Dashboard() {
         if (!window.confirm(`Delete ${app.company} - ${app.role}?`)) return;
         try {
             await api.delete(`/applications/${app._id}`);
+            if (selected?._id === app._id) setSelected(null);
             await load();
         } catch {
             setError('Could not delete application');
         }
+    };
+
+    const handleStatusChange = async (app, status) => {
+        const { data } = await api.patch(`/applications/${app._id}`, { status });
+        setSelected(data.application);
+        await load();
     };
 
     // Called after every drag: send the full layout to the server
@@ -122,6 +131,7 @@ export default function Dashboard() {
                         onCommit={handleCommit}
                         onEdit={setEditing}
                         onDelete={handleDelete}
+                        onView={setSelected}
                     />
                 )}
             </main>
@@ -131,6 +141,15 @@ export default function Dashboard() {
                     application={editing._id ? editing : null}
                     onSave={handleSave}
                     onClose={() => setEditing(null)}
+                />
+            )}
+            {selected && (
+                <ApplicationDetails
+                    application={selected}
+                    onClose={() => setSelected(null)}
+                    onEdit={(app) => { setSelected(null); setEditing(app); }}
+                    onDelete={handleDelete}
+                    onStatusChange={handleStatusChange}
                 />
             )}
         </>
