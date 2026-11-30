@@ -12,7 +12,7 @@ A full-stack Kanban board for tracking job applications: statuses, deadlines, an
 ## Features
 - Register/login with JWT authentication and hashed passwords
 - Kanban board (Wishlist, Applied, Interview, Offer, Rejected) with drag-and-drop that persists
-- Add, edit, and delete applications with company, role, link, deadline, salary, location, and notes
+- Add, edit, and delete applications with company, role, link, published date, deadline, structured salary, location, and notes
 - Deadline highlighting for overdue and due-soon applications
 - Live search across company, role, location, and notes
 - Responsive layout with touch drag support (press and hold)

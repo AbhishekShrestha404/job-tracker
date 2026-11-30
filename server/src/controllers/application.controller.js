@@ -8,8 +8,13 @@ const ALLOWED_FIELDS = [
     'role',
     'jobUrl',
     'status',
+    'publishedDate',
     'deadline',
     'salaryRange',
+    'salaryMin',
+    'salaryMax',
+    'salaryCurrency',
+    'salaryPeriod',
     'location',
     'notes',
 ];
@@ -18,6 +23,36 @@ const pick = (obj, keys) =>
     Object.fromEntries(
         keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]])
     );
+
+function validateInput(data) {
+    for (const field of ['publishedDate', 'deadline']) {
+        if (data[field] === '') data[field] = null;
+        if (data[field] != null) {
+            const value = data[field];
+            const date = typeof value === 'string' ? new Date(value) : null;
+            if (!date || Number.isNaN(date.getTime()) ||
+                (/^\d{4}-\d{2}-\d{2}$/.test(value) && date.toISOString().slice(0, 10) !== value)) {
+                return `${field} must be a valid date`;
+            }
+        }
+    }
+    for (const field of ['salaryMin', 'salaryMax']) {
+        if (data[field] === '') data[field] = null;
+        if (data[field] != null &&
+            (typeof data[field] !== 'number' || !Number.isFinite(data[field]) || data[field] < 0)) {
+            return `${field} must be a non-negative number`;
+        }
+    }
+    if (data.jobUrl) {
+        try {
+            const url = new URL(data.jobUrl);
+            if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error('Invalid URL');
+        } catch {
+            return 'Job posting URL must be a valid http:// or https:// URL';
+        }
+    }
+    return null;
+}
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -76,9 +111,11 @@ export async function getApplication(req, res, next) {
 export async function createApplication(req, res, next) {
     try {
         const data = pick(req.body, ALLOWED_FIELDS);
+        const error = validateInput(data);
+        if (error) return res.status(400).json({ message: error });
 
         // Put the new card at the bottom of its column
-        const position = await nextPosition(req.user._id, data.status || 'wishlist');
+        const position = await nextPosition(req.user._id, data.status || 'applied');
 
         const application = await Application.create({
             ...data,
@@ -104,6 +141,8 @@ export async function updateApplication(req, res, next) {
         }
 
         const data = pick(req.body, ALLOWED_FIELDS);
+        const error = validateInput(data);
+        if (error) return res.status(400).json({ message: error });
 
         // Moving to another column: place it at the bottom of that column
         if (data.status && data.status !== application.status) {

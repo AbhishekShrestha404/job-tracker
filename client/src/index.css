@@ -175,6 +175,11 @@ button:disabled {
   color: #555;
 }
 
+.card .card-meta {
+  color: #555;
+  font-size: 0.8rem;
+}
+
 .card .deadline {
   font-size: 0.8rem;
   color: #7a5b00;
@@ -245,10 +250,39 @@ button.link.danger {
 
 .modal .row label {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.85rem;
+}
+
+.modal .row input,
+.modal .row select {
+  width: 100%;
+}
+
+.salary-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #ccd0da;
+  border-radius: 6px;
+}
+
+.salary-fields legend { padding: 0 0.25rem; font-size: 0.85rem; font-weight: 600; }
+.salary-fields label { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; font-size: 0.85rem; }
+.salary-fields input, .salary-fields select { width: 100%; min-width: 0; }
+.legacy-salary { margin: 0; color: #555; font-size: 0.85rem; }
+
+@media (max-width: 400px) {
+  .salary-fields { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 520px) {
+  .modal .row { flex-direction: column; }
 }
 
 .modal-actions {

@@ -2,14 +2,26 @@ import { getDeadlineInfo } from '../utils/deadline';
 
 const isSafeUrl = (url) => /^https?:\/\//i.test(url);
 
+function formatSalary({ salaryMin, salaryMax, salaryCurrency, salaryPeriod, salaryRange }) {
+    if (salaryMin == null && salaryMax == null) return salaryRange || null;
+    const amount = (value) => Number(value).toLocaleString();
+    const range = salaryMin != null && salaryMax != null
+        ? `${amount(salaryMin)}–${amount(salaryMax)}`
+        : salaryMin != null ? `From ${amount(salaryMin)}` : `Up to ${amount(salaryMax)}`;
+    return `${salaryCurrency || ''} ${range}${salaryPeriod ? ` / ${salaryPeriod}` : ''}`.trim();
+}
+
 export default function ApplicationCard({ application, onEdit, onDelete, overlay }) {
-    const { company, role, deadline, jobUrl, notes, status } = application;
+    const { company, role, location, deadline, jobUrl, notes, status } = application;
     const deadlineInfo = getDeadlineInfo(deadline, status);
+    const salary = formatSalary(application);
 
     return (
         <article className={`card ${overlay ? 'overlay' : ''}`}>
-            <h4>{company}</h4>
-            <p className="role">{role}</p>
+            <h4>{role}</h4>
+            <p className="role">{company}</p>
+            {location && <p className="card-meta">{location}</p>}
+            {salary && <p className="card-meta">{salary}</p>}
             {deadlineInfo && (
                 <p className={`deadline ${deadlineInfo.level}`}>{deadlineInfo.label}</p>
             )}

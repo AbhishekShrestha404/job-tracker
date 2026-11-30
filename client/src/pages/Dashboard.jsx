@@ -97,7 +97,8 @@ export default function Dashboard() {
                     <div className="toolbar-right">
                         <input
                             type="search"
-                            placeholder="Search company, role, notes..."
+                            placeholder="Search company, role, location..."
+                            aria-label="Search applications"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
@@ -115,7 +116,7 @@ export default function Dashboard() {
                     <p>Loading...</p>
                 ) : (
                     <Board
-                        columns={columns}
+                        columns={visibleColumns}
                         setColumns={setColumns}
                         dragDisabled={!!query}
                         onCommit={handleCommit}
