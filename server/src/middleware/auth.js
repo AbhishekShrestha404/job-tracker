@@ -1,21 +1,16 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { readSession } from '../auth/session.js';
 
 export async function protect(req, res, next) {
     try {
-        const header = req.headers.authorization;
-
-        if (!header || !header.startsWith('Bearer ')) {
-            return res.status(401).json({ message: 'Not authorized, no token' });
-        }
-
-        const token = header.split(' ')[1];
+        const token = readSession(req);
+        if (!token) return res.status(401).json({ message: 'Not signed in' });
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
         const user = await User.findById(decoded.id);
-        if (!user) {
-            return res.status(401).json({ message: 'User no longer exists' });
-        }
+        if (!user || (decoded.ver || 0) !== (user.sessionVersion || 0))
+            return res.status(401).json({ message: 'Session expired' });
 
         req.user = user;
         next();

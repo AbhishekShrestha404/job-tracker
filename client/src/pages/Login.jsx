@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
+import GoogleSignIn from '../components/GoogleSignIn';
 
 export default function Login() {
-    const { user, loading, login } = useAuth();
+    const { user, loading, login, googleLogin } = useAuth();
     const navigate = useNavigate();
     const [form, setForm] = useState({ email: '', password: '' });
     const [showPassword, setShowPassword] = useState(false);
@@ -34,6 +35,16 @@ export default function Login() {
         }
     };
 
+    const handleGoogle = async (credential) => {
+        setError('');
+        try {
+            await googleLogin(credential);
+            navigate('/app', { replace: true });
+        } catch (err) {
+            setError(err.response?.data?.message || 'Google sign in failed. Please try again.');
+        }
+    };
+
     return (
         <AuthLayout variant="login" title="Welcome back" description="Log in to pick up where your job search left off.">
             <form className="auth-form" onSubmit={handleSubmit}>
@@ -51,6 +62,8 @@ export default function Login() {
                 </div>
                 <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? 'Logging in…' : 'Log in'}</button>
             </form>
+            <p className="auth-forgot"><Link to="/forgot-password">Forgot password?</Link></p>
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="auth-social"><span>or</span><GoogleSignIn onCredential={handleGoogle} onError={setError} /></div>}
             <p className="auth-switch">New to JobTracker? <Link to="/register">Create an account</Link></p>
         </AuthLayout>
     );

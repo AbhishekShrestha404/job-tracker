@@ -7,22 +7,17 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // On first load, if a token exists, ask the server who we are
+    // Sessions live in an httpOnly cookie; the browser never reads the token.
     useEffect(() => {
-        const token = localStorage.getItem('token');
-        if (!token) {
-            setLoading(false);
-            return;
-        }
+        localStorage.removeItem('token');
         api
             .get('/auth/me')
             .then((res) => setUser(res.data.user))
-            .catch(() => localStorage.removeItem('token'))
+            .catch(() => setUser(null))
             .finally(() => setLoading(false));
     }, []);
 
     const handleAuth = (data) => {
-        localStorage.setItem('token', data.token);
         setUser(data.user);
     };
 
@@ -36,13 +31,33 @@ export function AuthProvider({ children }) {
         handleAuth(data);
     };
 
-    const logout = () => {
-        localStorage.removeItem('token');
+    const googleLogin = async (credential) => {
+        const { data } = await api.post('/auth/google', { credential });
+        handleAuth(data);
+    };
+
+    const logout = async () => {
+        await api.post('/auth/logout');
+        setUser(null);
+    };
+
+    const updateProfile = async (name) => {
+        const { data } = await api.patch('/auth/me', { name });
+        setUser(data.user);
+    };
+
+    const changePassword = async (currentPassword, newPassword) => {
+        const { data } = await api.patch('/auth/password', { currentPassword, newPassword });
+        setUser(data.user);
+    };
+
+    const deleteAccount = async (proof) => {
+        await api.delete('/auth/me', { data: proof });
         setUser(null);
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, register, googleLogin, logout, updateProfile, changePassword, deleteAccount }}>
             {children}
         </AuthContext.Provider>
     );

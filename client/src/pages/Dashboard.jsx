@@ -19,6 +19,7 @@ export default function Dashboard() {
     const [columns, setColumns] = useState(() => groupByStatus([]));
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
     // null = modal closed, {} = adding new, application object = editing
     const [editing, setEditing] = useState(null);
     const [selected, setSelected] = useState(null);
@@ -68,6 +69,7 @@ export default function Dashboard() {
         setEditing(null);
         await load();
         setSelected(response.data.application);
+        setNotice('Application saved.');
     };
 
     const handleDelete = async (app) => {
@@ -76,6 +78,7 @@ export default function Dashboard() {
             await api.delete(`/applications/${app._id}`);
             if (selected?._id === app._id) setSelected(null);
             await load();
+            setNotice('Application deleted.');
         } catch {
             setError('Could not delete application');
         }
@@ -85,15 +88,18 @@ export default function Dashboard() {
         const { data } = await api.patch(`/applications/${app._id}`, { status });
         setSelected(data.application);
         await load();
+        setNotice('Status updated.');
     };
 
     // Called after every drag: send the full layout to the server
     const handleCommit = async (next) => {
+        setNotice('');
         const items = COLUMNS.flatMap((c) =>
             next[c.id].map((a, index) => ({ id: a._id, status: c.id, position: index }))
         );
         try {
             await api.patch('/applications/reorder', { items });
+            setNotice('Board updated.');
         } catch {
             setError('Could not save the new order');
             load(); // snap back to what the server has
@@ -130,9 +136,16 @@ export default function Dashboard() {
                 </p>
 
                 {error && <p className="error">{error}</p>}
+                {notice && <p className="board-notice" role="status">{notice}</p>}
 
                 {loading ? (
-                    <p>Loading...</p>
+                    <div className="board board-loading" role="status" aria-label="Loading applications">
+                        {COLUMNS.map((column) => <div className="column" key={column.id}>
+                            <span className="skeleton skeleton-heading" />
+                            <span className="skeleton skeleton-card" />
+                            <span className="skeleton skeleton-card" />
+                        </div>)}
+                    </div>
                 ) : (
                     <Board
                         columns={visibleColumns}

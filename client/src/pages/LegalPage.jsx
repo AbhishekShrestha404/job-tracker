@@ -42,7 +42,7 @@ function PrivacyContent() {
       <section id="privacy-data">
         <h2>Information collected</h2>
         <ul>
-          <li><strong>Account details:</strong> the name, email address, and password you provide when registering. The server stores a password hash, rather than the password itself.</li>
+          <li><strong>Account details:</strong> the name and email address you provide. For password accounts, the server stores a password hash rather than the password. For Google sign in, it stores your Google account identifier and profile photo URL.</li>
           <li><strong>Application records:</strong> roles, companies, job links, statuses, locations, deadlines, salary details, notes, and record timestamps that you save or that the app creates.</li>
           <li><strong>Technical data:</strong> the API logs request method, path, response status, and timing. It uses IP addresses temporarily to limit repeated login and registration attempts. Hosting providers may also receive request metadata and keep infrastructure logs.</li>
         </ul>
@@ -53,19 +53,19 @@ function PrivacyContent() {
       </section>
       <section id="privacy-providers">
         <h2>Service providers and external sites</h2>
-        <p>JobTracker stores account and application records in MongoDB Atlas and uses external providers to host the website and API. These providers process data needed to deliver the service, potentially outside Nepal. JobTracker does not submit your application records to employers or job boards. If you open a job posting link, you leave JobTracker and that site handles your visit under its own policies.</p>
+        <p>JobTracker stores account and application records in MongoDB Atlas and uses external providers to host the website and API. If you choose Google sign-in, Google handles that authentication. Password recovery emails are sent through an email provider. These providers process data needed to deliver the service, potentially outside Nepal. JobTracker does not submit your application records to employers or job boards. If you open a job posting link, you leave JobTracker and that site handles your visit under its own policies.</p>
       </section>
       <section id="privacy-session">
         <h2>Sign-in storage</h2>
-        <p>JobTracker uses email and password sign-in. After login, it stores a JSON Web Token in your browser’s local storage and sends it with API requests. The token expires after seven days. Logging out removes the browser’s copy; the server does not currently revoke an issued token before it expires. The app itself does not set analytics or advertising cookies.</p>
+        <p>JobTracker supports email and password sign-in and, when configured, Google sign-in. It stores a seven-day session token in a secure, HTTP-only browser cookie. Logging out removes the cookie. Changing or resetting a password invalidates earlier sessions. The app does not set analytics or advertising cookies.</p>
       </section>
       <section id="privacy-retention">
         <h2>Retention and deletion</h2>
-        <p>Account and application records have no automatic expiry. You can delete an individual application in the app; this removes it from the primary database. There is no in-app account deletion feature yet. To ask about deleting your account and its records, email us. Hosting logs and any provider backups may have separate retention periods.</p>
+        <p>Account and application records have no automatic expiry. You can delete an individual application or delete your account and its saved applications in Account settings; this removes them from the primary database. Hosting logs and any provider backups may have separate retention periods.</p>
       </section>
       <section id="privacy-choices">
         <h2>Your choices</h2>
-        <p>You can edit or delete individual applications and log out. For access to, correction of, export of, or deletion of other account data, contact us by email. These requests currently require manual handling. Any rights available to you under applicable law remain unaffected.</p>
+        <p>You can edit or delete individual applications, update your name, change your password if you have a password account, delete your account, and sign out. For access to or export of other account data, contact us by email. These requests currently require manual handling. Any rights available to you under applicable law remain unaffected.</p>
       </section>
       <section id="privacy-security">
         <h2>Security</h2>
@@ -88,7 +88,7 @@ function TermsContent() {
       </section>
       <section id="terms-account">
         <h2>Your account</h2>
-        <p>Provide accurate registration details and keep your password private. Contact us if you believe someone else has accessed your account. JobTracker currently supports email and password sign-in.</p>
+        <p>Provide accurate registration details and keep your password private. Contact us if you believe someone else has accessed your account. JobTracker supports email and password sign-in and, when configured, Google sign-in.</p>
       </section>
       <section id="terms-content">
         <h2>Your records</h2>

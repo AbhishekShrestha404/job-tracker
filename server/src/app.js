@@ -17,11 +17,20 @@ if (process.env.NODE_ENV !== 'production') {
 app.set('trust proxy', 1); // needed so rate limiting sees real IPs behind Render's proxy
 
 app.use(helmet());
-app.use(
-    cors({ origin: allowedOrigins })
-);
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.json({ limit: '100kb' }));
 app.use(morgan('dev'));
+
+// Cookies are sent automatically by browsers. Reject writes from other origins.
+app.use((req, res, next) => {
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+        const origin = req.get('Origin');
+        if (origin && !allowedOrigins.includes(origin))
+            return res.status(403).json({ message: 'Origin not allowed' });
+    }
+    next();
+});
 
 // Slow down password guessing
 const authLimiter = rateLimit({
@@ -33,6 +42,9 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/google', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
 
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok' });

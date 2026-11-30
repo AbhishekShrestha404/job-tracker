@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
+import GoogleSignIn from '../components/GoogleSignIn';
 
 export default function Register() {
-    const { user, loading, register } = useAuth();
+    const { user, loading, register, googleLogin } = useAuth();
     const navigate = useNavigate();
     const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '' });
     const [showPassword, setShowPassword] = useState(false);
@@ -44,6 +45,16 @@ export default function Register() {
         }
     };
 
+    const handleGoogle = async (credential) => {
+        setError('');
+        try {
+            await googleLogin(credential);
+            navigate('/app', { replace: true });
+        } catch (err) {
+            setError(err.response?.data?.message || 'Google sign in failed. Please try again.');
+        }
+    };
+
     return (
         <AuthLayout variant="register" title="Create your account" description="Start keeping your applications and next steps together.">
             <form className="auth-form" onSubmit={handleSubmit}>
@@ -60,6 +71,7 @@ export default function Register() {
                 <div className="auth-field"><label htmlFor="register-confirm-password">Confirm password</label><input id="register-confirm-password" type={showPassword ? 'text' : 'password'} name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={handleChange} minLength={8} required /></div>
                 <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? 'Creating account…' : 'Create account'}</button>
             </form>
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="auth-social"><span>or</span><GoogleSignIn text="signup_with" onCredential={handleGoogle} onError={setError} /></div>}
             <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>
             <p className="auth-legal-links">Read our <Link to="/privacy">Privacy Policy</Link> and <Link to="/terms">Terms of Service</Link>.</p>
         </AuthLayout>

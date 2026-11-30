@@ -10,7 +10,11 @@ A full-stack Kanban board for tracking job applications: statuses, deadlines, an
 
 
 ## Features
-- Register/login with JWT authentication and hashed passwords
+- Register/login with an HTTP-only JWT session cookie and hashed passwords
+- Google sign in when a Google Web OAuth client ID is configured
+- Password recovery by email when SMTP is configured
+- HTTP-only session cookies and account settings for name, password, and account deletion
+- Profile menu with Google account photo (or initials for password accounts)
 - Kanban board (Wishlist, Applied, Interview, Offer, Rejected) with drag-and-drop that persists
 - Add, edit, and delete applications with company, role, link, published date, deadline, structured salary, location, and notes
 - Deadline highlighting for overdue and due-soon applications
@@ -28,6 +32,7 @@ A full-stack Kanban board for tracking job applications: statuses, deadlines, an
 - Request bodies are whitelisted to prevent mass assignment
 - Drag-and-drop updates the UI instantly, then saves the full layout in one bulk write
 - Rate limiting on auth routes, helmet security headers, and a restricted CORS origin
+- Production client API requests use a same-origin Vercel rewrite so session cookies remain first party
 
 ## Run locally
 ```bash
@@ -45,7 +50,21 @@ cp .env.example .env
 npm run dev
 ```
 
+Set `CLIENT_URL` in the server environment to the exact client origin. Local development uses `http://localhost:5173` by default. The client uses `VITE_API_URL` only in development; production sends requests to `/api`, which `client/vercel.json` forwards to the Render API. Update that rewrite destination if the API hostname changes. Deploy the server and client together when switching from the old token storage to cookies; users will need to sign in again.
+
+### Google sign in
+
+Create a **Web application** OAuth client in Google Cloud Console and add the client site's origin to **Authorized JavaScript origins** (for example `http://localhost:5173` and your Vercel domain). Set the same client ID as `GOOGLE_CLIENT_ID` on the server and `VITE_GOOGLE_CLIENT_ID` on the client. The client ID is public; never put a client secret in frontend variables. The server verifies each Google ID token and keeps Google accounts separate from existing password accounts with the same email.
+
+### Password recovery
+
+Set `SMTP_URL` and `MAIL_FROM` on the server, plus `CLIENT_URL` for reset links. `SMTP_URL` is a Nodemailer SMTP connection URL; encode special characters in usernames and passwords. Reset links expire after one hour and can be used once. Password changes and resets invalidate earlier sessions.
+
+### Checks
+
+Run `npm test` in `server`, then `npm run build`, `npm run lint`, and `npm run test:e2e` in `client`. API tests cover session cookies, access control, input validation, account linking, and origin checks. Playwright tests cover guest navigation, board workflows, account settings, password recovery screens, and a mobile layout using a mock API. Google sign in and email delivery also need a configured test environment for live end-to-end checks.
+
 ## Known limitations and next steps
-- JWT is stored in localStorage; httpOnly cookies would be more secure
-- No automated tests yet (planning API tests with Jest and Supertest)
-- Planned: paste-a-URL autofill, stats dashboard, email-based tracking
+- Google sign in and password recovery require external provider configuration.
+- Account export still requires manual support.
+- Browser tests use a mock API; a live integration environment is still needed for Google and SMTP checks.

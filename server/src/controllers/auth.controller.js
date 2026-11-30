@@ -1,15 +1,41 @@
-import jwt from 'jsonwebtoken';
+import { createHash, randomBytes } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { OAuth2Client } from 'google-auth-library';
+import nodemailer from 'nodemailer';
 import User from '../models/User.js';
+import Application from '../models/Application.js';
+import { clearSession, createSession } from '../auth/session.js';
 
-const signToken = (id) =>
-    jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+const googleClient = new OAuth2Client();
+const publicUser = (user) => ({
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    provider: user.provider || 'password',
+    avatarUrl: user.avatarUrl || null,
+});
 
 const sendAuthResponse = (res, statusCode, user) => {
-    res.status(statusCode).json({
-        token: signToken(user._id),
-        user: { id: user._id, name: user.name, email: user.email },
-    });
+    createSession(res, user);
+    res.status(statusCode).json({ user: publicUser(user) });
 };
+
+async function verifiedGooglePayload(credential) {
+    const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    return ticket.getPayload();
+}
+
+function googleAvatarUrl(picture) {
+    if (typeof picture !== 'string') return null;
+    try {
+        const url = new URL(picture);
+        return url.protocol === 'https:' && (url.hostname === 'googleusercontent.com' || url.hostname.endsWith('.googleusercontent.com'))
+            ? url.toString() : null;
+    } catch { return null; }
+}
 
 export async function register(req, res, next) {
     try {
@@ -30,7 +56,7 @@ export async function login(req, res, next) {
         }
 
         // password has select:false, so ask for it explicitly
-        const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
+        const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password +googleId');
 
         if (!user || !(await user.matchPassword(password))) {
             // same message for both cases, so attackers can't tell which emails exist
@@ -44,6 +70,178 @@ export async function login(req, res, next) {
 }
 
 export function getMe(req, res) {
-    const { _id, name, email } = req.user;
-    res.json({ user: { id: _id, name, email } });
+    res.json({ user: publicUser(req.user) });
+}
+
+export function logout(req, res) {
+    clearSession(res);
+    res.json({ message: 'Signed out' });
+}
+
+export async function googleLogin(req, res, next) {
+    try {
+        if (!process.env.GOOGLE_CLIENT_ID)
+            return res.status(503).json({ message: 'Google sign in is not configured' });
+        if (typeof req.body.credential !== 'string' || !req.body.credential)
+            return res.status(400).json({ message: 'Google credential is required' });
+
+        let payload;
+        try {
+            payload = await verifiedGooglePayload(req.body.credential);
+        } catch {
+            return res.status(401).json({ message: 'Google sign in could not be verified' });
+        }
+        if (!payload?.sub || !payload.email || payload.email_verified !== true)
+            return res.status(401).json({ message: 'A verified Google email is required' });
+
+        const email = payload.email.toLowerCase();
+        const avatarUrl = googleAvatarUrl(payload.picture);
+        let user = await User.findOne({ googleId: payload.sub }).select('+googleId');
+        if (!user) {
+            const existing = await User.findOne({ email }).select('+googleId');
+            if (existing) {
+                return res.status(409).json({ message: 'An account with this email already exists. Sign in using its original method.' });
+            }
+            user = await User.create({
+                googleId: payload.sub,
+                provider: 'google',
+                email,
+                name: (payload.name || email.split('@')[0]).slice(0, 50),
+                avatarUrl,
+            });
+        } else if (avatarUrl && user.avatarUrl !== avatarUrl) {
+            await User.updateOne({ _id: user._id }, { $set: { avatarUrl } });
+            user.avatarUrl = avatarUrl;
+        }
+        sendAuthResponse(res, 200, user);
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function forgotPassword(req, res, next) {
+    try {
+        const email = req.body.email;
+        if (typeof email !== 'string' || !/^\S+@\S+\.\S+$/.test(email.trim()))
+            return res.status(400).json({ message: 'Enter a valid email address' });
+        if (!process.env.SMTP_URL || !process.env.MAIL_FROM || !process.env.CLIENT_URL)
+            return res.status(503).json({ message: 'Password recovery is not configured' });
+
+        const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+googleId');
+        if (user && !user.googleId) {
+            const token = randomBytes(32).toString('hex');
+            const digest = createHash('sha256').update(token).digest('hex');
+            await User.updateOne({ _id: user._id }, { $set: {
+                resetPasswordToken: digest,
+                resetPasswordExpires: new Date(Date.now() + 60 * 60 * 1000),
+            } });
+
+            const link = new URL('/reset-password', process.env.CLIENT_URL);
+            link.searchParams.set('token', token);
+            link.searchParams.set('email', user.email);
+            try {
+                const transport = nodemailer.createTransport(process.env.SMTP_URL);
+                await transport.sendMail({
+                    from: process.env.MAIL_FROM,
+                    to: user.email,
+                    subject: 'Reset your JobTracker password',
+                    text: `Use this link to reset your password within one hour:\n\n${link.toString()}\n\nIf you did not request this, you can ignore this message.`,
+                });
+            } catch (err) {
+                await User.updateOne({ _id: user._id, resetPasswordToken: digest }, {
+                    $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 },
+                });
+                return res.status(503).json({ message: 'Password recovery is temporarily unavailable' });
+            }
+        }
+        res.json({ message: 'If this email has a password account, a reset link has been sent.' });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function resetPassword(req, res, next) {
+    try {
+        const { email, token, password } = req.body;
+        if (typeof email !== 'string' || typeof token !== 'string' ||
+            !/^[a-f0-9]{64}$/.test(token) || typeof password !== 'string' || password.length < 8)
+            return res.status(400).json({ message: 'Valid email, reset token, and password of at least 8 characters are required' });
+
+        const digest = createHash('sha256').update(token).digest('hex');
+        const filter = {
+            email: email.trim().toLowerCase(),
+            resetPasswordToken: digest,
+            resetPasswordExpires: { $gt: new Date() },
+        };
+        const hash = await bcrypt.hash(password, 12);
+        const result = await User.updateOne(filter, {
+            $set: { password: hash },
+            $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 },
+            $inc: { sessionVersion: 1 },
+        });
+        if (!result.modifiedCount) return res.status(400).json({ message: 'Reset link is invalid or expired' });
+        clearSession(res);
+        res.json({ message: 'Password updated. Sign in with your new password.' });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function updateProfile(req, res, next) {
+    try {
+        if (typeof req.body.name !== 'string' || !req.body.name.trim())
+            return res.status(400).json({ message: 'Name is required' });
+        const user = await User.findByIdAndUpdate(
+            req.user._id,
+            { $set: { name: req.body.name.trim() } },
+            { new: true, runValidators: true }
+        );
+        res.json({ user: publicUser(user) });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function changePassword(req, res, next) {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8)
+            return res.status(400).json({ message: 'Current password and a new password of at least 8 characters are required' });
+        const user = await User.findById(req.user._id).select('+password +googleId');
+        if (!user.password) return res.status(400).json({ message: 'This account uses Google sign in' });
+        if (!(await user.matchPassword(currentPassword)))
+            return res.status(401).json({ message: 'Current password is incorrect' });
+        user.password = newPassword;
+        user.sessionVersion += 1;
+        await user.save();
+        sendAuthResponse(res, 200, user);
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function deleteAccount(req, res, next) {
+    try {
+        const proof = req.body || {};
+        const user = await User.findById(req.user._id).select('+password +googleId');
+        if (!user) return res.status(401).json({ message: 'Account no longer exists' });
+
+        if (user.provider === 'google') {
+            if (!process.env.GOOGLE_CLIENT_ID || typeof proof.credential !== 'string' || !proof.credential)
+                return res.status(400).json({ message: 'Confirm your Google account to continue' });
+            let payload;
+            try { payload = await verifiedGooglePayload(proof.credential); }
+            catch { return res.status(401).json({ message: 'Google account could not be verified' }); }
+            if (payload?.sub !== user.googleId)
+                return res.status(401).json({ message: 'Confirm with the Google account linked to JobTracker' });
+        } else {
+            if (typeof proof.password !== 'string' || !(await user.matchPassword(proof.password)))
+                return res.status(401).json({ message: 'Current password is incorrect' });
+        }
+
+        await Application.deleteMany({ user: user._id });
+        await User.deleteOne({ _id: user._id });
+        clearSession(res);
+        res.json({ message: 'Account deleted' });
+    } catch (err) { next(err); }
 }

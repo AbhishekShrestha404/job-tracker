@@ -19,10 +19,16 @@ const userSchema = new mongoose.Schema(
         },
         password: {
             type: String,
-            required: [true, 'Password is required'],
+            required() { return !this.googleId; },
             minlength: 8,
             select: false, // never returned in queries unless asked for
         },
+        googleId: { type: String, unique: true, sparse: true, select: false },
+        avatarUrl: { type: String, trim: true },
+        provider: { type: String, enum: ['password', 'google'], default: 'password' },
+        resetPasswordToken: { type: String, select: false },
+        resetPasswordExpires: { type: Date, select: false },
+        sessionVersion: { type: Number, default: 0 },
     },
     { timestamps: true }
 );
@@ -35,7 +41,7 @@ userSchema.pre('save', async function () {
 
 // Compare a login attempt with the stored hash
 userSchema.methods.matchPassword = function (candidate) {
-    return bcrypt.compare(candidate, this.password);
+    return this.password ? bcrypt.compare(candidate, this.password) : false;
 };
 
 export default mongoose.model('User', userSchema);
