@@ -2,56 +2,78 @@ import { Link } from 'react-router-dom';
 import './Landing.css';
 import './LegalPage.css';
 
-const lastUpdated = '30 November 2026';
+const updatedAt = '30 November 2026';
+const contactEmail = 'abhishekpatrabansha@gmail.com';
+
+const privacySections = [
+  ['privacy-overview', 'Overview'],
+  ['privacy-data', 'Information collected'],
+  ['privacy-use', 'How it is used'],
+  ['privacy-providers', 'Providers and logs'],
+  ['privacy-session', 'Sign-in storage'],
+  ['privacy-retention', 'Retention and deletion'],
+  ['privacy-choices', 'Your choices'],
+  ['privacy-security', 'Security'],
+  ['privacy-contact', 'Contact and updates'],
+];
+
+const termsSections = [
+  ['terms-service', 'The service'],
+  ['terms-account', 'Your account'],
+  ['terms-content', 'Your records'],
+  ['terms-use', 'Acceptable use'],
+  ['terms-links', 'External sites'],
+  ['terms-availability', 'Availability'],
+  ['terms-law', 'Governing law'],
+  ['terms-contact', 'Contact and updates'],
+];
+
+function ContactLink() {
+  return <a href={`mailto:${contactEmail}`}>{contactEmail}</a>;
+}
 
 function PrivacyContent() {
   return (
     <>
       <section id="privacy-overview">
-        <h2>What this policy covers</h2>
-        <p>This policy explains how JobTracker handles information when you visit the site, create an account, and track job applications. JobTracker is a personal application organizer; it does not submit applications to employers for you.</p>
-        <p className="legal-review-note">Before this policy is finalized, the service operator must add a name, contact address, and a confirmed retention schedule.</p>
+        <h2>Overview</h2>
+        <p>JobTracker is operated by Abhishek Patrabansha Shrestha, an independent developer based in Nepal. This policy explains how JobTracker handles information when you use its website and personal job application tracker.</p>
       </section>
       <section id="privacy-data">
-        <h2>Information we collect</h2>
+        <h2>Information collected</h2>
         <ul>
-          <li><strong>Account information:</strong> your name and email address. Your password is stored as a hash, rather than as readable text.</li>
-          <li><strong>Application information:</strong> the roles, companies, links, locations, salary details, statuses, deadlines, and notes you choose to save.</li>
-          <li><strong>Technical information:</strong> the server and hosting providers may process request details such as IP address, browser information, and error or access logs when you use the service.</li>
+          <li><strong>Account details:</strong> the name, email address, and password you provide when registering. The server stores a password hash, rather than the password itself.</li>
+          <li><strong>Application records:</strong> roles, companies, job links, statuses, locations, deadlines, salary details, notes, and record timestamps that you save or that the app creates.</li>
+          <li><strong>Technical data:</strong> the API logs request method, path, response status, and timing. It uses IP addresses temporarily to limit repeated login and registration attempts. Hosting providers may also receive request metadata and keep infrastructure logs.</li>
         </ul>
       </section>
       <section id="privacy-use">
-        <h2>How we use information</h2>
-        <p>JobTracker uses your information to create and secure your account, show and update your application board, respond to requests about the service, troubleshoot problems, and protect the service from misuse. The current application does not contain advertising or analytics integrations.</p>
+        <h2>How information is used</h2>
+        <p>We use account details to register and authenticate you. We use application records to display and update your personal board. Technical data helps run, troubleshoot, and protect the service.</p>
       </section>
-      <section id="privacy-storage">
-        <h2>Storage and service providers</h2>
-        <p>Application and account records are stored in MongoDB. The project currently uses Vercel for the website and Render for the API, with MongoDB Atlas as its database host. These providers may process information needed to deliver and operate the service. JobTracker does not send your application records to employers or job boards.</p>
-        <p>Provider infrastructure may process data in countries other than your own. The operator needs to confirm the configured hosting regions and any applicable transfer details before this policy is finalized.</p>
+      <section id="privacy-providers">
+        <h2>Service providers and external sites</h2>
+        <p>JobTracker stores account and application records in MongoDB Atlas and uses external providers to host the website and API. These providers process data needed to deliver the service, potentially outside Nepal. JobTracker does not submit your application records to employers or job boards. If you open a job posting link, you leave JobTracker and that site handles your visit under its own policies.</p>
       </section>
-      <section id="privacy-device">
-        <h2>Sign-in storage on your device</h2>
-        <p>After you log in, JobTracker saves a sign-in token in your browser’s local storage so you can stay signed in. The token is set to expire after seven days. Logging out removes the token from that browser. The current application code does not set advertising or analytics cookies.</p>
+      <section id="privacy-session">
+        <h2>Sign-in storage</h2>
+        <p>JobTracker uses email and password sign-in. After login, it stores a JSON Web Token in your browser’s local storage and sends it with API requests. The token expires after seven days. Logging out removes the browser’s copy; the server does not currently revoke an issued token before it expires. The app itself does not set analytics or advertising cookies.</p>
       </section>
       <section id="privacy-retention">
-        <h2>How long information is kept</h2>
-        <p>Application records remain in your account until you delete them. JobTracker does not currently offer an in-app way to delete your whole account, and the project has not yet set a fixed account or provider-log retention period. Those periods and an account deletion contact must be confirmed before this policy is finalized.</p>
+        <h2>Retention and deletion</h2>
+        <p>Account and application records have no automatic expiry. You can delete an individual application in the app; this removes it from the primary database. There is no in-app account deletion feature yet. To ask about deleting your account and its records, email us. Hosting logs and any provider backups may have separate retention periods.</p>
       </section>
       <section id="privacy-choices">
-        <h2>Your choices and requests</h2>
-        <p>You can edit or delete individual application records in your workspace and log out at any time. Depending on the law that applies to you, you may also be able to request access to, correction of, or deletion of your personal information. The service operator’s contact details will be added here before publication so you can make those requests.</p>
+        <h2>Your choices</h2>
+        <p>You can edit or delete individual applications and log out. For access to, correction of, export of, or deletion of other account data, contact us by email. These requests currently require manual handling. Any rights available to you under applicable law remain unaffected.</p>
       </section>
       <section id="privacy-security">
         <h2>Security</h2>
-        <p>Passwords are hashed before storage, and the API checks account ownership before returning or changing application records. No online service can guarantee absolute security. Use a unique password and keep your account credentials private.</p>
-      </section>
-      <section id="privacy-updates">
-        <h2>Changes to this policy</h2>
-        <p>If JobTracker changes how it handles information, this page will be updated with a new date. Material changes should be communicated before they take effect where required.</p>
+        <p>Passwords are hashed with bcrypt, and application API requests require a signed token. The API scopes individual application reads and changes to the signed-in account. No online service can guarantee absolute security. Use a unique password and protect access to your browser and device.</p>
       </section>
       <section id="privacy-contact">
-        <h2>Contact</h2>
-        <p>Service operator and privacy contact: to be confirmed before publication.</p>
+        <h2>Contact and updates</h2>
+        <p>For privacy questions or requests, email Abhishek Patrabansha Shrestha at <ContactLink />. We will update this page and its date when our data practices change.</p>
       </section>
     </>
   );
@@ -62,40 +84,35 @@ function TermsContent() {
     <>
       <section id="terms-service">
         <h2>The service</h2>
-        <p>JobTracker helps you organize and track your own job applications. It provides a personal board for saving job details, notes, and deadlines. It does not apply for jobs, contact employers, verify job listings, or promise an interview or offer.</p>
-        <p className="legal-review-note">These terms are a draft. The service operator’s identity, contact details, and governing jurisdiction must be confirmed before publication.</p>
+        <p>JobTracker is a personal job application tracker operated by Abhishek Patrabansha Shrestha, an independent developer based in Nepal. It helps you save and organize application details. It does not apply for jobs, contact employers, verify postings, or guarantee an interview or offer.</p>
       </section>
       <section id="terms-account">
         <h2>Your account</h2>
-        <p>Provide accurate account information, keep your password private, and tell the operator if you believe someone else has accessed your account. You are responsible for activity carried out through your account unless applicable law says otherwise.</p>
+        <p>Provide accurate registration details and keep your password private. Contact us if you believe someone else has accessed your account. JobTracker currently supports email and password sign-in.</p>
       </section>
       <section id="terms-content">
-        <h2>Your application records</h2>
-        <p>You remain responsible for the information you add to JobTracker. You may save details and notes only when you have the right to do so. You give JobTracker permission to store, display, and process those records solely to provide the service to you. You can edit or delete individual records from your workspace.</p>
+        <h2>Your records</h2>
+        <p>You are responsible for the application details and notes you add. You keep any rights you have in that content and allow JobTracker to store and display it to provide the service. You can edit or delete individual application records in your workspace.</p>
       </section>
       <section id="terms-use">
         <h2>Acceptable use</h2>
-        <p>Do not use JobTracker to break the law, access another person’s account or records, interfere with the service, or upload malicious content. The operator may restrict access when reasonably necessary to protect the service or other users, subject to applicable law.</p>
+        <p>Do not use JobTracker unlawfully, try to access another person’s account or records, interfere with the service, or submit malicious content.</p>
       </section>
       <section id="terms-links">
-        <h2>External job postings</h2>
-        <p>Links you save may lead to websites run by employers or job boards. Those sites are independent of JobTracker and have their own content and terms. Check the original posting for current details and deadlines.</p>
+        <h2>External job sites</h2>
+        <p>Job links you save may open websites run by employers or job boards. Those sites are independent of JobTracker. Check the original site for current job details and its own terms and privacy practices.</p>
       </section>
       <section id="terms-availability">
         <h2>Availability and changes</h2>
-        <p>JobTracker may need maintenance or experience interruptions. Features may change as the product develops. When a change materially affects your use of the service or your saved records, the operator should provide reasonable notice where possible.</p>
+        <p>JobTracker may be unavailable during maintenance or service interruptions. Features may change as the app develops. Nothing in these terms limits rights that cannot be limited under applicable law.</p>
       </section>
-      <section id="terms-rights">
-        <h2>Your legal rights</h2>
-        <p>Nothing in these terms removes rights or protections that cannot be excluded under the law that applies to you. The operator should confirm the governing jurisdiction and any additional service terms before these terms become final.</p>
-      </section>
-      <section id="terms-updates">
-        <h2>Updates and questions</h2>
-        <p>These terms may be updated as JobTracker changes. The date at the top of this page will show the latest revision. Contact details for questions or account requests will be added before publication.</p>
+      <section id="terms-law">
+        <h2>Governing law and jurisdiction</h2>
+        <p>These terms are governed by the laws of Nepal. Courts in Kathmandu, Nepal will have jurisdiction over disputes arising from these terms, subject to any non-waivable rights or jurisdiction rules that apply to you.</p>
       </section>
       <section id="terms-contact">
-        <h2>Contact and governing law</h2>
-        <p>Service operator, contact details, and governing jurisdiction: to be confirmed before publication.</p>
+        <h2>Contact and updates</h2>
+        <p>For questions about JobTracker or these terms, email Abhishek Patrabansha Shrestha at <ContactLink />. We will update this page and its date when the terms change.</p>
       </section>
     </>
   );
@@ -104,9 +121,7 @@ function TermsContent() {
 export default function LegalPage({ type }) {
   const isPrivacy = type === 'privacy';
   const title = isPrivacy ? 'Privacy Policy' : 'Terms of Service';
-  const sections = isPrivacy
-    ? [['privacy-overview', 'Overview'], ['privacy-data', 'Information collected'], ['privacy-use', 'How it is used'], ['privacy-storage', 'Storage and providers'], ['privacy-device', 'On your device'], ['privacy-retention', 'Retention'], ['privacy-choices', 'Your choices'], ['privacy-security', 'Security'], ['privacy-updates', 'Updates'], ['privacy-contact', 'Contact']]
-    : [['terms-service', 'The service'], ['terms-account', 'Your account'], ['terms-content', 'Your records'], ['terms-use', 'Acceptable use'], ['terms-links', 'External links'], ['terms-availability', 'Availability'], ['terms-rights', 'Your rights'], ['terms-updates', 'Updates'], ['terms-contact', 'Contact and law']];
+  const sections = isPrivacy ? privacySections : termsSections;
 
   return (
     <div className="landing legal-page">
@@ -120,8 +135,8 @@ export default function LegalPage({ type }) {
         <div className="legal-intro">
           <p className="landing-overline">JobTracker / Legal</p>
           <h1>{title}</h1>
-          <p className="legal-date">Draft for review · Last updated {lastUpdated}</p>
-          <p className="legal-summary">{isPrivacy ? 'How JobTracker handles the information you use to manage your job search.' : 'The ground rules for using JobTracker to organize your applications.'}</p>
+          <p className="legal-date">Last updated {updatedAt}</p>
+          <p className="legal-summary">{isPrivacy ? 'How JobTracker handles information used to manage your job search.' : 'The terms for using JobTracker to organize your applications.'}</p>
         </div>
         <div className="legal-grid">
           <nav className="legal-toc" aria-label={`${title} sections`}><h2>On this page</h2>{sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}</nav>
