@@ -2,14 +2,15 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import SortableCard from './SortableCard';
 
-export default function Column({ id, title, applications, dragDisabled, onEdit, onDelete, onView }) {
+export default function Column({ id, title, applications, dragDisabled, onView }) {
     // makes the column itself a drop target, so empty columns accept cards
     const { setNodeRef, isOver } = useDroppable({ id });
 
     return (
-        <section className={`column ${isOver ? 'over' : ''}`}>
+        <section className={`column ${isOver ? 'over' : ''}`} data-status={id}>
             <h3>
-                {title} <span className="count">{applications.length}</span>
+                <span className="column-title">{title}</span>
+                <span className="count" aria-label={`${applications.length} applications`}>{applications.length}</span>
             </h3>
             <SortableContext
                 items={applications.map((a) => a._id)}
@@ -21,12 +22,10 @@ export default function Column({ id, title, applications, dragDisabled, onEdit, 
                             key={a._id}
                             application={a}
                             dragDisabled={dragDisabled}
-                            onEdit={onEdit}
-                            onDelete={onDelete}
                             onView={onView}
                         />
                     ))}
-                    {applications.length === 0 && <p className="empty">Nothing here yet</p>}
+                    {applications.length === 0 && <p className="empty">{dragDisabled ? 'No matching applications' : 'No applications yet'}</p>}
                 </div>
             </SortableContext>
         </section>

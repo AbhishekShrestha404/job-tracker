@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import ApplicationCard from './ApplicationCard';
 
-export default function SortableCard({ application, dragDisabled, onEdit, onDelete, onView }) {
+export default function SortableCard({ application, dragDisabled, onView }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
         useSortable({ id: application._id, disabled: dragDisabled });
 
@@ -14,7 +14,7 @@ export default function SortableCard({ application, dragDisabled, onEdit, onDele
 
     return (
         <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
-            <ApplicationCard application={application} onEdit={onEdit} onDelete={onDelete} onView={onView} />
+            <ApplicationCard application={application} onView={onView} />
         </div>
     );
 }

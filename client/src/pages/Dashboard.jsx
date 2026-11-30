@@ -25,6 +25,7 @@ export default function Dashboard() {
     const [search, setSearch] = useState('');
 
     const query = search.trim().toLowerCase();
+    const totalApplications = Object.values(columns).reduce((total, list) => total + list.length, 0);
 
     const visibleColumns = useMemo(() => {
         if (!query) return columns;
@@ -58,13 +59,15 @@ export default function Dashboard() {
 
     // Throws on failure so the form can show the server's message
     const handleSave = async (data) => {
+        let response;
         if (editing?._id) {
-            await api.patch(`/applications/${editing._id}`, data);
+            response = await api.patch(`/applications/${editing._id}`, data);
         } else {
-            await api.post('/applications', data);
+            response = await api.post('/applications', data);
         }
         setEditing(null);
         await load();
+        setSelected(response.data.application);
     };
 
     const handleDelete = async (app) => {
@@ -102,7 +105,10 @@ export default function Dashboard() {
             <Navbar />
             <main className="container wide">
                 <div className="toolbar">
-                    <h2>Your applications</h2>
+                    <div className="toolbar-heading">
+                        <h2>My applications</h2>
+                        <p>{totalApplications === 0 ? 'Add your first application to start tracking.' : `${totalApplications} application${totalApplications === 1 ? '' : 's'} across your board`}</p>
+                    </div>
                     <div className="toolbar-right">
                         <input
                             type="search"
@@ -111,13 +117,17 @@ export default function Dashboard() {
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
-                        <button onClick={() => setEditing({})}>+ Add application</button>
+                        <button onClick={() => setEditing({})}>+ New application</button>
                     </div>
                 </div>
 
-                {query && (
-                    <p className="hint">Dragging is paused while searching. Clear the search to reorder.</p>
-                )}
+                <p className="board-instruction">
+                    {query
+                        ? 'Clear search to move cards between stages.'
+                        : totalApplications === 0
+                            ? 'Add an application to start your board.'
+                            : 'Drag a card to change its stage. Click a card to see its details.'}
+                </p>
 
                 {error && <p className="error">{error}</p>}
 
@@ -129,8 +139,6 @@ export default function Dashboard() {
                         setColumns={setColumns}
                         dragDisabled={!!query}
                         onCommit={handleCommit}
-                        onEdit={setEditing}
-                        onDelete={handleDelete}
                         onView={setSelected}
                     />
                 )}

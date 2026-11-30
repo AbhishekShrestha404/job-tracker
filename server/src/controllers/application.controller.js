@@ -24,7 +24,24 @@ const pick = (obj, keys) =>
         keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]])
     );
 
-function validateInput(data) {
+function validateInput(data, { creating = false } = {}) {
+    if (creating && data.status === undefined) data.status = 'applied';
+    for (const field of ['role', 'company']) {
+        if ((creating || data[field] !== undefined) &&
+            (typeof data[field] !== 'string' || !data[field].trim())) {
+            return `${field === 'role' ? 'Job title' : 'Company name'} is required`;
+        }
+    }
+    if ((creating || data.status !== undefined) && !STATUSES.includes(data.status)) {
+        return 'Status must be a supported application stage';
+    }
+    if ((creating || data.jobUrl !== undefined) &&
+        (typeof data.jobUrl !== 'string' || !data.jobUrl.trim())) {
+        return 'Job URL is required';
+    }
+    if ((creating || data.deadline !== undefined) && !data.deadline) {
+        return 'Application deadline is required';
+    }
     for (const field of ['publishedDate', 'deadline']) {
         if (data[field] === '') data[field] = null;
         if (data[field] != null) {
@@ -43,7 +60,7 @@ function validateInput(data) {
             return `${field} must be a non-negative number`;
         }
     }
-    if (data.jobUrl) {
+    if (data.jobUrl !== undefined) {
         try {
             const url = new URL(data.jobUrl);
             if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error('Invalid URL');
@@ -111,7 +128,7 @@ export async function getApplication(req, res, next) {
 export async function createApplication(req, res, next) {
     try {
         const data = pick(req.body, ALLOWED_FIELDS);
-        const error = validateInput(data);
+        const error = validateInput(data, { creating: true });
         if (error) return res.status(400).json({ message: error });
 
         // Put the new card at the bottom of its column

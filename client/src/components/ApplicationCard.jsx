@@ -1,7 +1,5 @@
 import { getDeadlineInfo } from '../utils/deadline';
 
-const isSafeUrl = (url) => /^https?:\/\//i.test(url);
-
 function formatSalary({ salaryMin, salaryMax, salaryCurrency, salaryPeriod, salaryRange }) {
     if (salaryMin == null && salaryMax == null) return salaryRange || null;
     const amount = (value) => Number(value).toLocaleString();
@@ -11,32 +9,34 @@ function formatSalary({ salaryMin, salaryMax, salaryCurrency, salaryPeriod, sala
     return `${salaryCurrency || ''} ${range}${salaryPeriod ? ` / ${salaryPeriod}` : ''}`.trim();
 }
 
-export default function ApplicationCard({ application, onEdit, onDelete, onView, overlay }) {
-    const { company, role, location, deadline, jobUrl, notes, status } = application;
+export default function ApplicationCard({ application, onView, overlay }) {
+    const { company, role, location, deadline, status } = application;
     const deadlineInfo = getDeadlineInfo(deadline, status);
     const salary = formatSalary(application);
+    const content = (
+        <>
+            <strong className="card-title">{role}</strong>
+            <span className="card-company">{company}</span>
+            {location && <span className="card-meta">{location}</span>}
+            {salary && <span className="card-meta">{salary}</span>}
+            {deadlineInfo && <span className={`deadline ${deadlineInfo.level}`}>{deadlineInfo.label}</span>}
+        </>
+    );
 
     return (
-        <article className={`card ${overlay ? 'overlay' : ''}`}>
-            <h4>{overlay ? role : <button className="card-title" type="button" onClick={() => onView(application)}>{role}</button>}</h4>
-            <p className="role">{company}</p>
-            {location && <p className="card-meta">{location}</p>}
-            {salary && <p className="card-meta">{salary}</p>}
-            {deadlineInfo && (
-                <p className={`deadline ${deadlineInfo.level}`}>{deadlineInfo.label}</p>
+        <article className={`card ${overlay ? 'overlay' : ''}`} data-status={status}>
+            {overlay ? <div className="card-content">{content}</div> : (
+                <button className="card-content" type="button" onClick={() => onView(application)} aria-label={`View ${role} at ${company}`}>
+                    {content}
+                </button>
             )}
-            {notes && <p className="notes">{notes}</p>}
-
-            {!overlay && (
-                <div className="card-actions">
-                    <button className="link" type="button" onClick={() => onView(application)}>Details</button>
-                    {jobUrl && isSafeUrl(jobUrl) && (
-                        <a href={jobUrl} target="_blank" rel="noreferrer">Link</a>
-                    )}
-                    <button className="link" onClick={() => onEdit(application)}>Edit</button>
-                    <button className="link danger" onClick={() => onDelete(application)}>Delete</button>
-                </div>
-            )}
+            <span className="card-drag-cue" aria-hidden="true">
+                <svg viewBox="0 0 12 18" fill="currentColor" focusable="false">
+                    <circle cx="3" cy="3" r="1.5" /><circle cx="9" cy="3" r="1.5" />
+                    <circle cx="3" cy="9" r="1.5" /><circle cx="9" cy="9" r="1.5" />
+                    <circle cx="3" cy="15" r="1.5" /><circle cx="9" cy="15" r="1.5" />
+                </svg>
+            </span>
         </article>
     );
 }

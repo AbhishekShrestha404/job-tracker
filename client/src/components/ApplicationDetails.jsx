@@ -51,19 +51,20 @@ export default function ApplicationDetails({ application, onClose, onEdit, onDel
             <section className="modal application-details" role="dialog" aria-modal="true" aria-labelledby="details-title" onMouseDown={(event) => event.stopPropagation()}>
                 <div className="details-header">
                     <div>
-                        <p className="details-eyebrow">Application details</p>
                         <h2 id="details-title">{application.role}</h2>
                         <p className="details-company">{application.company}</p>
                     </div>
-                    <button ref={closeButton} type="button" className="secondary" onClick={onClose} aria-label="Close application details">Close</button>
+                    <button ref={closeButton} type="button" className="details-close" onClick={onClose} aria-label="Close application details" title="Close">×</button>
                 </div>
 
                 {error && <p className="error" role="alert">{error}</p>}
                 <div className="details-status">
                     <label htmlFor="application-status">Status</label>
-                    <select id="application-status" value={application.status} onChange={changeStatus} disabled={saving}>
-                        {COLUMNS.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
-                    </select>
+                    <span className="details-status-control">
+                        <select id="application-status" value={application.status} onChange={changeStatus} disabled={saving}>
+                            {COLUMNS.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+                        </select>
+                    </span>
                     {saving && <span role="status">Saving…</span>}
                 </div>
 
