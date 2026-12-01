@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function mockApi(page) {
-  const state = { signedIn: false, applications: [], careerProfile: {} };
+  const state = { signedIn: false, applications: [], careerProfile: { skills: 'React' }, coverLetters: [], aiEnabled: false };
   const user = { id: 'user-1', name: 'Test User', email: 'test@example.com', provider: 'password' };
   const reply = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 
@@ -30,6 +30,25 @@ async function mockApi(page) {
       return reply(route, 200, { message: 'Signed out' });
     }
     if (!state.signedIn) return reply(route, 401, { message: 'Not signed in' });
+    if (path === '/api/ai/access' && method === 'GET') return reply(route, 200, { enabled: state.aiEnabled });
+    if (path.match(/^\/api\/applications\/[^/]+\/cover-letters\/generate$/) && method === 'POST') {
+      const applicationId = path.split('/')[3];
+      const letter = { _id: `letter-${state.coverLetters.length + 1}`, application: applicationId,
+        content: 'Dear Hiring Manager,\nMy React experience fits this role.', currentVersion: 1 };
+      state.coverLetters.push(letter);
+      return reply(route, 201, { coverLetterId: letter._id, version: 1, content: letter.content,
+        usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 } });
+    }
+    if (path.match(/^\/api\/applications\/[^/]+\/cover-letters$/) && method === 'GET')
+      return reply(route, 200, { coverLetters: state.coverLetters.filter((letter) => letter.application === path.split('/')[3]) });
+    if (path.startsWith('/api/cover-letters/')) {
+      const id = path.split('/').at(-1);
+      const letter = state.coverLetters.find((item) => item._id === id);
+      if (!letter) return reply(route, 404, { message: 'Cover letter not found' });
+      if (method === 'PATCH') { letter.content = body.content; letter.currentVersion += 1; return reply(route, 200, { coverLetter: letter }); }
+      if (method === 'DELETE') { state.coverLetters = state.coverLetters.filter((item) => item._id !== id); return reply(route, 200, { message: 'Cover letter deleted' }); }
+      return reply(route, 200, { coverLetter: letter });
+    }
     if (path === '/api/career-profile' && method === 'GET')
       return reply(route, 200, { profile: { fullName: user.name, email: user.email, ...state.careerProfile } });
     if (path === '/api/career-profile' && method === 'PATCH') {
@@ -200,6 +219,43 @@ test('career profile saves and clears optional information', async ({ page }) =>
   await page.getByRole('button', { name: 'Save career profile' }).click();
   await expect(page.getByRole('status')).toContainText('Career profile saved.');
   expect(state.careerProfile.professionalSummary).toBe('');
+});
+
+test('restricted user generates, edits, copies and deletes a cover letter', async ({ page }) => {
+  const state = await mockApi(page);
+  state.aiEnabled = true;
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill('test@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await page.getByRole('button', { name: /New application/ }).click();
+  const form = page.getByRole('dialog', { name: 'New application' });
+  await form.getByLabel('Job URL *').fill('https://example.com/job');
+  await form.getByLabel('Job title *').fill('Engineer');
+  await form.getByLabel('Company name *').fill('Acme');
+  await form.getByLabel('Application deadline *').fill('2026-12-31');
+  await form.getByRole('button', { name: 'Save application' }).click();
+  await page.getByRole('button', { name: 'Generate cover letter' }).click();
+  const workspace = page.getByRole('dialog', { name: 'Cover letter for Engineer' });
+  await expect(workspace.getByText('React', { exact: false })).toBeVisible();
+  await workspace.getByLabel('Job description').fill('Build a platform');
+  await workspace.getByLabel('Tone').selectOption('confident');
+  await workspace.getByRole('button', { name: 'Generate cover letter' }).click();
+  await expect(workspace.getByRole('textbox', { name: 'Cover letter', exact: true })).toHaveValue(/My React experience/);
+  await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Edited cover letter.');
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await workspace.getByRole('button', { name: 'Close cover letter' }).click();
+  await expect(workspace).toBeVisible();
+  await workspace.getByRole('button', { name: 'Save edits' }).click();
+  await expect(workspace.getByRole('status')).toContainText('Cover letter saved.');
+  expect(state.coverLetters[0].content).toBe('Edited cover letter.');
+  await workspace.getByRole('button', { name: 'Copy text' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Edited cover letter.');
+  page.once('dialog', (dialog) => dialog.accept());
+  await workspace.getByRole('button', { name: 'Delete letter' }).click();
+  await expect(workspace.getByRole('status')).toContainText('Cover letter deleted.');
+  expect(state.coverLetters).toHaveLength(0);
 });
 
 test('account deletion requires confirmation and signs the user out', async ({ page }) => {

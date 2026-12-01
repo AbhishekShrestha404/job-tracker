@@ -18,7 +18,7 @@ const formatSalary = ({ salaryMin, salaryMax, salaryCurrency, salaryPeriod, sala
     return `${salaryCurrency || ''} ${range}${salaryPeriod ? ` / ${salaryPeriod}` : ''}`.trim();
 };
 
-export default function ApplicationDetails({ application, onClose, onEdit, onDelete, onStatusChange }) {
+export default function ApplicationDetails({ application, onClose, onEdit, onDelete, onStatusChange, canGenerateCoverLetter, onCoverLetter }) {
     const closeButton = useRef(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -89,6 +89,7 @@ export default function ApplicationDetails({ application, onClose, onEdit, onDel
                 </dl>
                 <div className="details-actions">
                     <button type="button" onClick={() => onEdit(application)}>Edit application</button>
+                    {canGenerateCoverLetter && <button type="button" onClick={() => onCoverLetter(application)}>Generate cover letter</button>}
                     <button type="button" className="secondary" onClick={() => onDelete(application)}>Delete application</button>
                 </div>
             </section>

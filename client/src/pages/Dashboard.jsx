@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar';
 import Board from '../components/Board';
 import ApplicationForm from '../components/ApplicationForm';
 import ApplicationDetails from '../components/ApplicationDetails';
+import CoverLetterWorkspace from '../components/CoverLetterWorkspace';
 import { COLUMNS } from '../constants';
 
 const groupByStatus = (apps) => {
@@ -23,6 +24,8 @@ export default function Dashboard() {
     // null = modal closed, {} = adding new, application object = editing
     const [editing, setEditing] = useState(null);
     const [selected, setSelected] = useState(null);
+    const [coverLetterApplication, setCoverLetterApplication] = useState(null);
+    const [aiEnabled, setAIEnabled] = useState(false);
     const [search, setSearch] = useState('');
 
     const query = search.trim().toLowerCase();
@@ -56,6 +59,7 @@ export default function Dashboard() {
 
     useEffect(() => {
         load();
+        api.get('/ai/access').then(({ data }) => setAIEnabled(data.enabled === true)).catch(() => setAIEnabled(false));
     }, [load]);
 
     // Throws on failure so the form can show the server's message
@@ -171,8 +175,11 @@ export default function Dashboard() {
                     onEdit={(app) => { setSelected(null); setEditing(app); }}
                     onDelete={handleDelete}
                     onStatusChange={handleStatusChange}
+                    canGenerateCoverLetter={aiEnabled}
+                    onCoverLetter={(app) => { setSelected(null); setCoverLetterApplication(app); }}
                 />
             )}
+            {coverLetterApplication && <CoverLetterWorkspace application={coverLetterApplication} onClose={() => { setCoverLetterApplication(null); setSelected(coverLetterApplication); }} />}
         </>
     );
 }

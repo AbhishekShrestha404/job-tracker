@@ -36,6 +36,8 @@ test('authentication, validation, and ownership boundaries', async (t) => {
         deleteMany: Application.deleteMany,
         extraDeletes: [CareerProfile, CoverLetter, CoverLetterVersion, AIUsageLog, CreditBalance, CreditTransaction].map((model) => [model, model.deleteMany]),
         findLetters: CoverLetter.find,
+        deleteLetters: CoverLetter.deleteMany,
+        deleteLetterVersions: CoverLetterVersion.deleteMany,
     };
     t.after(() => {
         User.create = originals.create;
@@ -51,6 +53,8 @@ test('authentication, validation, and ownership boundaries', async (t) => {
         Application.deleteMany = originals.deleteMany;
         for (const [model, method] of originals.extraDeletes) model.deleteMany = method;
         CoverLetter.find = originals.findLetters;
+        CoverLetter.deleteMany = originals.deleteLetters;
+        CoverLetterVersion.deleteMany = originals.deleteLetterVersions;
     });
 
     const account = {
@@ -139,8 +143,16 @@ test('authentication, validation, and ownership boundaries', async (t) => {
     assert.equal(String(reorderFilters[0].user), account._id);
 
     Application.findOneAndDelete = async (filter) => filter.user === account._id && filter._id === record._id ? record : null;
+    let deletedLetterFilter;
+    let deletedVersionFilter;
+    CoverLetter.find = () => ({ select: async () => [{ _id: '507f1f77bcf86cd799439099' }] });
+    CoverLetter.deleteMany = async (filter) => { deletedLetterFilter = filter; };
+    CoverLetterVersion.deleteMany = async (filter) => { deletedVersionFilter = filter; };
     const deleted = await request(`/api/applications/${record._id}`, { method: 'DELETE', headers: { Cookie: session } });
     assert.equal(deleted.status, 200);
+    assert.equal(String(deletedLetterFilter.user), account._id);
+    assert.equal(String(deletedLetterFilter.application), record._id);
+    assert.equal(String(deletedVersionFilter.coverLetter.$in[0]), '507f1f77bcf86cd799439099');
 
     process.env.GOOGLE_CLIENT_ID = 'test-google-client';
     OAuth2Client.prototype.verifyIdToken = async () => ({

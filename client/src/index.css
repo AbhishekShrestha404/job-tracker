@@ -409,6 +409,8 @@ button:disabled {
 .details-actions button { border-radius: 0; font-size: 0.88rem; font-weight: 750; }
 .details-actions button:first-child { background: var(--workspace-action); color: #fff; }
 .details-actions button:first-child:hover { background: var(--workspace-action-hover); }
+.details-actions button:not(.secondary) { background: var(--workspace-action); color: #fff; }
+.details-actions button:not(.secondary):hover { background: var(--workspace-action-hover); }
 .details-actions button.secondary { border: 1px solid #aeb9be; background: #fff; color: #242b31; }
 @media (max-width: 520px) {
   .details-grid { grid-template-columns: 1fr; }

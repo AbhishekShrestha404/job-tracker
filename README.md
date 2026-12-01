@@ -63,7 +63,9 @@ Set `SMTP_URL` and `MAIL_FROM` on the server, plus `CLIENT_URL` for reset links.
 
 ### AI foundation
 
-The server uses the official `@google/genai` SDK. Set `AI_ENABLED=true`, `AI_PROVIDER=gemini`, and `GEMINI_API_KEY` in `server/.env` to enable the service. `AI_MODEL`, `AI_MAX_INPUT_TOKENS`, `AI_MAX_OUTPUT_TOKENS`, and `AI_REQUEST_TIMEOUT_MS` are configurable there; see `server/.env.example` for defaults. Keep the Gemini key on the server. Phase 1 does not expose an AI generation endpoint.
+The server uses the official `@google/genai` SDK. Set `AI_ENABLED=true`, `AI_PROVIDER=gemini`, and `GEMINI_API_KEY` in the server environment to enable the service. Set `AI_ALLOWED_USER_IDS` to a comma-separated list of MongoDB user IDs for private access. An empty list exposes no cover letter routes. The generation route also has a shared limit of 20 requests per day while credit controls are pending. `AI_MODEL`, token limits, request timeout, and the additional-context length limit are configurable; see `server/.env.example`. Keep the Gemini key on the server.
+
+Allowed users can open cover letters from an application's details, generate a draft, edit and save it, copy it, or delete it. Job title and company come from the saved application. A generation request creates a new letter and its initial version; manual saves create later versions without calling AI. Regeneration and credit deduction are not available yet.
 
 Run `npm run db:init-ai` in `server` once against the target MongoDB database to create the career profile, cover letter, version, AI usage, and credit collections and indexes. This command adds missing structures without dropping existing indexes.
 

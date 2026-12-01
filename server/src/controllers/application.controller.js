@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 import Application, { STATUSES } from '../models/Application.js';
+import CoverLetter from '../models/CoverLetter.js';
+import CoverLetterVersion from '../models/CoverLetterVersion.js';
 
 // Only these fields can be set from the request body.
 // This stops clients from setting `user`, `_id`, etc.
@@ -185,6 +187,10 @@ export async function deleteApplication(req, res, next) {
         if (!application) {
             return res.status(404).json({ message: 'Application not found' });
         }
+
+        const letters = await CoverLetter.find({ user: req.user._id, application: application._id }).select('_id');
+        await CoverLetterVersion.deleteMany({ coverLetter: { $in: letters.map((letter) => letter._id) } });
+        await CoverLetter.deleteMany({ user: req.user._id, application: application._id });
 
         res.json({ message: 'Application deleted' });
     } catch (err) {

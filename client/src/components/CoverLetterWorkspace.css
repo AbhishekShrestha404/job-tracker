@@ -1,0 +1,23 @@
+.letter-workspace { max-width: 860px; padding: 1.8rem; border: 1px solid #6c797f; }
+.letter-header { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; border-bottom: 2px solid #242b31; }
+.letter-header h2 { margin: 0; font-size: 1.55rem; letter-spacing: -0.035em; }
+.letter-header p { margin: 0.4rem 0 0; color: #59656c; }
+.letter-form section { padding: 1.2rem 0; border-bottom: 1px solid #cbd3d6; }
+.letter-form h3, .letter-saved h3 { margin: 0 0 0.8rem; font-size: 1rem; }
+.letter-form p { margin: 0.45rem 0; color: #465359; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.letter-form label, .letter-editor label { display: grid; gap: 0.4rem; margin-top: 0.8rem; font-size: 0.83rem; font-weight: 700; }
+.letter-form input, .letter-form select, .letter-form textarea, .letter-editor textarea { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid #aeb9be; border-radius: 0; background: #fff; color: #242b31; font: inherit; font-weight: 400; line-height: 1.5; }
+.letter-form textarea, .letter-editor textarea { resize: vertical; }
+.letter-editor textarea { margin-top: 0.45rem; }
+.letter-form :is(input, select, textarea):focus-visible, .letter-editor textarea:focus-visible, .letter-workspace button:focus-visible { outline: 2px solid #205d66; outline-offset: 2px; }
+.letter-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.letter-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; padding-top: 1.2rem; }
+.letter-actions button { border: 1px solid #205d66; border-radius: 0; background: #205d66; color: #fff; font-weight: 700; }
+.letter-actions button.secondary { border-color: #aeb9be; background: #fff; color: #242b31; }
+.letter-actions button:hover:not(:disabled) { background: #16474f; color: #fff; }
+.letter-actions button.secondary:hover:not(:disabled) { background: #edf3f2; color: #205d66; }
+.letter-saved { padding: 1.2rem 0; border-bottom: 1px solid #cbd3d6; }
+.letter-saved div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.letter-saved button { padding: 0.5rem 0.7rem; border: 1px solid #aeb9be; border-radius: 0; background: #fff; color: #242b31; font-weight: 600; }
+.letter-saved button[aria-current='true'] { border-color: #205d66; background: #edf3f2; color: #205d66; }
+@media (max-width: 620px) { .letter-workspace { padding: 1.2rem; } .letter-two { grid-template-columns: 1fr; } }

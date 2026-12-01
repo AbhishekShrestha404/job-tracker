@@ -43,10 +43,10 @@ export class GeminiProvider {
         this.client = client;
     }
 
-    async generate(prompt) {
+    async generate(prompt, systemInstruction) {
         try {
             const contents = prompt;
-            const count = await this.client.models.countTokens({ model: this.config.model, contents });
+            const count = await this.client.models.countTokens({ model: this.config.model, contents, config: systemInstruction ? { systemInstruction } : undefined });
             if (!Number.isSafeInteger(count.totalTokens))
                 throw new AIServiceError('PROVIDER_ERROR', 'AI provider did not return an input token count');
             if (count.totalTokens > this.config.maxInputTokens)
@@ -54,7 +54,7 @@ export class GeminiProvider {
             const response = await this.client.models.generateContent({
                 model: this.config.model,
                 contents,
-                config: { maxOutputTokens: this.config.maxOutputTokens, automaticContinuation: false, httpOptions: { timeout: this.config.timeoutMs } },
+                config: { maxOutputTokens: this.config.maxOutputTokens, automaticContinuation: false, httpOptions: { timeout: this.config.timeoutMs }, ...(systemInstruction ? { systemInstruction } : {}) },
             });
             const content = response.text?.trim();
             if (!content) throw new AIServiceError('EMPTY_RESPONSE', 'AI provider returned no text');
@@ -78,9 +78,11 @@ export function createAIService(config = readAIConfig(), providers = {}) {
     const provider = providers[config.provider] || (config.provider === 'gemini' ? new GeminiProvider(config) : null);
     if (!provider) throw new AIServiceError('CONFIGURATION', 'Unsupported AI provider');
     return {
-        async generate({ prompt }) {
+        async generate({ prompt, systemInstruction }) {
             if (typeof prompt !== 'string' || !prompt.trim()) throw new AIServiceError('INVALID_INPUT', 'AI prompt is required');
-            return provider.generate(prompt.trim());
+            if (systemInstruction !== undefined && (typeof systemInstruction !== 'string' || !systemInstruction.trim()))
+                throw new AIServiceError('INVALID_INPUT', 'AI system instruction must be text');
+            return provider.generate(prompt.trim(), systemInstruction?.trim());
         },
     };
 }

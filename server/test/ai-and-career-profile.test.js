@@ -13,8 +13,9 @@ test('AI configuration, provider parsing, limits, timeout and mocked calls', asy
     const config = readAIConfig({ AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key', AI_MODEL: 'test-model', AI_MAX_INPUT_TOKENS: '100', AI_REQUEST_TIMEOUT_MS: '50' });
     assert.equal(typeof createAIService(config).generate, 'function');
     let generateArgs;
+    let countArgs;
     const client = { models: {
-        countTokens: async () => ({ totalTokens: 12 }),
+        countTokens: async (args) => { countArgs = args; return { totalTokens: 12 }; },
         generateContent: async (args) => {
             generateArgs = args;
             return { text: '  Generated text  ', usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 7, totalTokenCount: 19 } };
@@ -28,6 +29,9 @@ test('AI configuration, provider parsing, limits, timeout and mocked calls', asy
     assert.equal(generateArgs.config.httpOptions.timeout, 50);
     assert.equal(generateArgs.config.maxOutputTokens, 2048);
     assert.equal(generateArgs.config.automaticContinuation, false);
+    await service.generate({ prompt: 'Draft a letter', systemInstruction: 'Be accurate' });
+    assert.equal(generateArgs.config.systemInstruction, 'Be accurate');
+    assert.equal(countArgs.config.systemInstruction, 'Be accurate');
     await assert.rejects(() => createAIService(readAIConfig({ AI_ENABLED: 'false' })).generate({ prompt: 'text' }), (err) => err.code === 'DISABLED');
     await assert.rejects(() => service.generate({ prompt: '' }), (err) => err.code === 'INVALID_INPUT');
     client.models.countTokens = async () => ({ totalTokens: 101 });

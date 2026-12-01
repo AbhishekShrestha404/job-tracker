@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import authRoutes from './routes/auth.routes.js';
 import applicationRoutes from './routes/application.routes.js';
 import careerProfileRoutes from './routes/careerProfile.routes.js';
+import coverLetterRoutes from './routes/coverLetter.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -54,6 +55,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/career-profile', careerProfileRoutes);
+app.use('/api', coverLetterRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
