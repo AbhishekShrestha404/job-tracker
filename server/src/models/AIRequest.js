@@ -16,6 +16,8 @@ const aiRequestSchema = new mongoose.Schema({
     resultContent: { type: String },
     resultUsage: { type: mongoose.Schema.Types.Mixed },
     errorCode: { type: String },
+    providerStatus: { type: Number, min: 400, max: 599 },
+    providerStage: { type: String, enum: ['count_tokens', 'generate_content'] },
     creditCost: { type: Number, required: true, min: 0 },
     periodStart: { type: Date, required: true },
     tokenBudget: { type: Number, required: true, min: 0 },

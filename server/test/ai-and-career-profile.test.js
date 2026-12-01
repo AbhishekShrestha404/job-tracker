@@ -49,7 +49,10 @@ test('AI configuration, provider parsing, limits, timeout and mocked calls', asy
     client.models.generateContent = async () => { const err = new Error('private details'); err.status = 429;
         err.usageMetadata = { promptTokenCount: 12, totalTokenCount: 12 }; throw err; };
     await assert.rejects(() => service.generate({ prompt: 'text' }), (err) => err.code === 'RATE_LIMIT' &&
-        err.usage.totalTokens === 12 && !err.message.includes('private'));
+        err.usage.totalTokens === 12 && err.providerStatus === 429 && err.providerStage === 'generate_content' && !err.message.includes('private'));
+    client.models.countTokens = async () => { const err = new Error('private model details'); err.status = 404; throw err; };
+    await assert.rejects(() => service.generate({ prompt: 'text' }), (err) => err.code === 'PROVIDER_ERROR' &&
+        err.providerStatus === 404 && err.providerStage === 'count_tokens' && !err.message.includes('private'));
     assert.ok(AIServiceError);
 });
 

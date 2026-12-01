@@ -191,7 +191,7 @@ export async function completeAIRequest(request, { content, usage, aiConfig, sta
     });
 }
 
-export async function failAIRequest(request, { errorCode = 'FAILED', usage, aiConfig, started = Date.now() }) {
+export async function failAIRequest(request, { errorCode = 'FAILED', usage, aiConfig, started = Date.now(), providerStatus, providerStage }) {
     return transaction(async (session) => {
         const current = await AIRequest.findOne({ _id: request._id, status: 'processing' }).session(session);
         if (!current) return false;
@@ -204,7 +204,11 @@ export async function failAIRequest(request, { errorCode = 'FAILED', usage, aiCo
         await AIUsageLog.create([{ user: request.user, requestId: request.requestId, feature: request.feature,
             provider: aiConfig?.provider || request.provider, model: aiConfig?.model || request.model, ...usageFields(usage),
             requestStatus: 'failed', requestDurationMs: Date.now() - started }], { session });
-        await AIRequest.updateOne({ _id: request._id, status: 'processing' }, { $set: { status: 'failed', errorCode, resultUsage: usage } }, { session });
+        await AIRequest.updateOne({ _id: request._id, status: 'processing' }, { $set: {
+            status: 'failed', errorCode, resultUsage: usage,
+            ...(providerStatus ? { providerStatus } : {}),
+            ...(providerStage ? { providerStage } : {}),
+        } }, { session });
         return true;
     });
 }

@@ -44,6 +44,8 @@ function providerError(error) {
     else if ([401, 403].includes(error?.status)) mapped = new AIServiceError('AUTHENTICATION', 'AI provider authentication failed');
     else if (error?.status === 429) mapped = new AIServiceError('RATE_LIMIT', 'AI provider rate limit reached');
     else mapped = new AIServiceError('PROVIDER_ERROR', 'AI provider request failed');
+    const status = error?.status ?? error?.statusCode;
+    if (Number.isInteger(status) && status >= 400 && status <= 599) mapped.providerStatus = status;
     mapped.usage = usage;
     return mapped;
 }
@@ -55,6 +57,7 @@ export class GeminiProvider {
     }
 
     async generate(prompt, systemInstruction) {
+        let stage = 'count_tokens';
         try {
             const contents = prompt;
             const count = await this.client.models.countTokens({ model: this.config.model, contents, config: systemInstruction ? { systemInstruction } : undefined });
@@ -62,6 +65,7 @@ export class GeminiProvider {
                 throw new AIServiceError('PROVIDER_ERROR', 'AI provider did not return an input token count');
             if (count.totalTokens > this.config.maxInputTokens)
                 throw new AIServiceError('INPUT_LIMIT', 'AI input exceeds the configured token limit');
+            stage = 'generate_content';
             const response = await this.client.models.generateContent({
                 model: this.config.model,
                 contents,
@@ -78,7 +82,11 @@ export class GeminiProvider {
                     totalTokens: usage?.totalTokenCount ?? null,
                 },
             };
-        } catch (error) { throw providerError(error); }
+        } catch (error) {
+            const mapped = providerError(error);
+            mapped.providerStage = stage;
+            throw mapped;
+        }
     }
 }
 

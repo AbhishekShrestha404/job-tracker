@@ -46,8 +46,8 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
             })
             .catch((err) => setError(err.response?.data?.message || 'Could not load cover letters. Try again.'))
             .finally(() => setLoading(false));
-        api.get('/ai/usage').then(({ data }) => setCredits(data.credits))
-            .catch(() => { if (aiEnabled) setError('Could not load AI credits. Try reopening cover letters.'); });
+        if (aiEnabled) api.get('/ai/usage').then(({ data }) => setCredits(data.credits))
+            .catch(() => setError('Could not load AI credits. Try reopening cover letters.'));
     }, [application._id, aiEnabled]);
 
     const dirty = active && draft !== active.content;
@@ -207,8 +207,8 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
             {error && <p className="error" role="alert">{error}</p>}
             {message && <p className="board-notice" role="status">{message}</p>}
             {loading ? <p role="status">Loading cover letters…</p> : <>
-                {!aiEnabled && <p className="letter-credits" role="status">AI writing is unavailable. You can still read, edit, copy, download, and restore saved letters.</p>}
-                {credits && <p className="letter-credits" role="status">{credits.remaining} of {credits.allocated} credits available. Renews {new Date(credits.renewsAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}.</p>}
+                {!aiEnabled && <p className="letter-credits" role="status">AI generation is unavailable for this account. Saved letters can still be read, edited, copied, downloaded, and restored.</p>}
+                {aiEnabled && credits && <p className="letter-credits" role="status">{credits.remaining} of {credits.allocated} credits available. Renews {new Date(credits.renewsAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}.</p>}
                 {aiEnabled && <div className="letter-notice"><p>Before using AI: Google Gemini processes the job details and career information you provide to write a draft. On an unpaid API tier, Google may use submissions and responses to improve its products, and human reviewers may see them. Do not include sensitive, confidential, or personal information. Review every draft for accuracy before sending it. <Link to="/privacy" target="_blank">Privacy Policy</Link></p><label><input type="checkbox" checked={noticeAccepted} onChange={(event) => setNoticeAccepted(event.target.checked)} /> I understand and want to use AI writing</label></div>}
                 {saved.length > 0 && <div className="letter-saved">
                     <h3>Saved letters</h3>
@@ -266,7 +266,7 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
                     </div><label>Additional context <textarea name="additionalContext" value={form.additionalContext} onChange={updateForm} maxLength={2000} rows={4} /></label></section>
                     <div className="letter-actions"><button type="submit" disabled={generating || !noticeAccepted || !credits || credits.remaining < credits.generationCost}>{generating ? 'Generating…' : `Generate cover letter · ${credits?.generationCost ?? 1} credit${credits?.generationCost === 1 ? '' : 's'}`}</button><button type="button" className="secondary" onClick={close}>Close</button></div>
                     {credits && credits.remaining < credits.generationCost && <p>Credits are exhausted. Saved letters remain available to edit.</p>}
-                </form> : <p>No saved letters for this application. AI writing is currently unavailable.</p>}
+                </form> : <p>No saved letters for this application yet.</p>}
             </>}
         </section>
     </div>;

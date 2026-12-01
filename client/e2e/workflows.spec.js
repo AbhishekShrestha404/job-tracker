@@ -344,7 +344,8 @@ test('saved letters remain editable and downloadable while AI is disabled', asyn
     content: state.coverLetters[0].content, creationType: 'generated', createdAt: new Date().toISOString() }];
   await page.getByRole('button', { name: 'Cover letters' }).click();
   const workspace = page.getByRole('dialog', { name: 'Cover letter for Engineer' });
-  await expect(workspace.getByText('AI writing is unavailable', { exact: false })).toBeVisible();
+  await expect(workspace.getByText('AI generation is unavailable for this account', { exact: false })).toBeVisible();
+  await expect(workspace.getByText('10 of 10 credits available', { exact: false })).toHaveCount(0);
   await workspace.getByRole('button', { name: 'Letter 1' }).click();
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Edited while AI is off.\n\nनमस्ते विश्व');
   await workspace.getByRole('button', { name: 'Save edits' }).click();

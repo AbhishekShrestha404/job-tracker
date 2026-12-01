@@ -116,9 +116,11 @@ async function runAI({ req, res, next, feature, application, letter, prompt, sys
     } catch (error) {
         if (reservation) {
             try {
-                const released = await failAIRequest(reservation, { errorCode: error.code || 'FAILED', usage: error.usage || observedUsage, aiConfig, started });
+                const released = await failAIRequest(reservation, { errorCode: error.code || 'FAILED', usage: error.usage || observedUsage,
+                    aiConfig, started, providerStatus: error.providerStatus, providerStage: error.providerStage });
                 if (!released) await recordLateUsage(reservation, error.usage || observedUsage);
-                if (released) logAIEvent({ requestId: reservation.requestId, feature, status: 'failed', durationMs: Date.now() - started, usage: error.usage || observedUsage, errorCode: error.code });
+                if (released) logAIEvent({ requestId: reservation.requestId, feature, status: 'failed', durationMs: Date.now() - started,
+                    usage: error.usage || observedUsage, errorCode: error.code, providerStatus: error.providerStatus, providerStage: error.providerStage });
             }
             catch (releaseError) { return next(releaseError); }
         }
