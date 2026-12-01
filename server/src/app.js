@@ -7,6 +7,8 @@ import authRoutes from './routes/auth.routes.js';
 import applicationRoutes from './routes/application.routes.js';
 import careerProfileRoutes from './routes/careerProfile.routes.js';
 import coverLetterRoutes from './routes/coverLetter.routes.js';
+import resumeRoutes from './routes/resume.routes.js';
+import aiPolicyRoutes from './routes/aiPolicy.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -56,6 +58,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/career-profile', careerProfileRoutes);
+app.use('/api/resumes', resumeRoutes);
+app.use('/api/ai/policy', aiPolicyRoutes);
 app.use('/api', coverLetterRoutes);
 
 app.use(notFound);

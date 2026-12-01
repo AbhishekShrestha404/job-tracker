@@ -8,13 +8,14 @@ import CreditBalance from '../src/models/CreditBalance.js';
 import CreditTransaction from '../src/models/CreditTransaction.js';
 import AIRequest from '../src/models/AIRequest.js';
 import AIQuota from '../src/models/AIQuota.js';
+import Resume from '../src/models/Resume.js';
 
 if (!process.env.MONGODB_URI) {
     console.error('MONGODB_URI is required');
     process.exit(1);
 }
 
-const models = [CareerProfile, CoverLetter, CoverLetterVersion, AIUsageLog, CreditBalance, CreditTransaction, AIRequest, AIQuota];
+const models = [CareerProfile, Resume, CoverLetter, CoverLetterVersion, AIUsageLog, CreditBalance, CreditTransaction, AIRequest, AIQuota];
 try {
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000, autoIndex: false });
     await CreditBalance.createCollection();

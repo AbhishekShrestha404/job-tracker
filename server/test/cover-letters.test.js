@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 import User from '../src/models/User.js';
 import Application from '../src/models/Application.js';
 import CareerProfile from '../src/models/CareerProfile.js';
+import Resume from '../src/models/Resume.js';
+import { AI_POLICY_VERSION } from '../src/services/aiPolicy.js';
 import CoverLetter from '../src/models/CoverLetter.js';
 import CoverLetterVersion from '../src/models/CoverLetterVersion.js';
 import AIUsageLog from '../src/models/AIUsageLog.js';
@@ -37,16 +39,16 @@ test('prompt includes grounded data and defaults while omitting absent optional 
     assert.doesNotMatch(prompt, /a@example.com/);
     assert.doesNotMatch(prompt, /A Test/);
     const detailed = buildCoverLetterPrompt({
-        user: { name: 'A Test' }, profile: { skills: 'React' },
+        resumeText: 'React experience',
         application: { role: 'Engineer', company: 'Acme' },
         details: { jobDescription: 'Build a platform', contactPerson: 'Jane' },
         preferences: { tone: 'confident', language: 'ne', length: 'short', additionalContext: 'Mention availability' },
     });
-    assert.match(detailed, /"technicalSkills":"React"/);
+    assert.match(detailed, /"resumeText":"React experience"/);
     assert.match(detailed, /"language":"Nepali"/);
     assert.match(detailed, /"contactPerson":"Jane"/);
     const revised = buildRegenerationPrompt({ user: { name: 'A Test', email: 'a@example.com' },
-        profile: { phoneNumber: '+977 9800000000' }, application: { role: 'Engineer', company: 'Acme' },
+        application: { role: 'Engineer', company: 'Acme' },
         preferences: { tone: 'formal', language: 'en', length: 'short' },
         currentContent: 'A Test. Email a@example.com; call +977 9800000000.', instructions: 'Shorter' });
     assert.doesNotMatch(revised, /A Test|a@example.com|9800000000/);
@@ -72,6 +74,7 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     process.env.AI_ALLOWED_USER_IDS = userId;
     const originals = {
         user: User.findById, application: Application.findOne, profile: CareerProfile.findOne,
+        resume: Resume.findOne,
         findLetters: CoverLetter.find, findLetter: CoverLetter.findOne, createLetter: CoverLetter.create,
         deleteLetter: CoverLetter.deleteOne, createVersion: CoverLetterVersion.create,
         deleteVersions: CoverLetterVersion.deleteMany, usage: AIUsageLog.create,
@@ -87,6 +90,7 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     t.after(() => {
         server.close();
         User.findById = originals.user; Application.findOne = originals.application; CareerProfile.findOne = originals.profile;
+        Resume.findOne = originals.resume;
         CoverLetter.find = originals.findLetters; CoverLetter.findOne = originals.findLetter;
         CoverLetter.create = originals.createLetter; CoverLetter.deleteOne = originals.deleteLetter;
         CoverLetterVersion.create = originals.createVersion; CoverLetterVersion.deleteMany = originals.deleteVersions;
@@ -101,7 +105,8 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
         GeminiProvider.prototype.generate = originals.generate;
         delete process.env.AI_ENABLED; delete process.env.GEMINI_API_KEY; delete process.env.AI_ALLOWED_USER_IDS;
     });
-    const account = { _id: userId, name: 'Applicant', email: 'a@example.com', sessionVersion: 0 };
+    const account = { _id: userId, name: 'Applicant', email: 'a@example.com', sessionVersion: 0,
+        aiPolicyConsent: { version: AI_POLICY_VERSION, acceptedAt: new Date() } };
     const job = { _id: jobId, user: userId, role: 'Engineer', company: 'Acme', jobUrl: 'https://example.com/job' };
     let letter = null;
     const versions = [];
@@ -210,7 +215,7 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     const token = (id) => jwt.sign({ id, ver: 0 }, process.env.JWT_SECRET);
     const request = (path, method = 'GET', body, id = userId, key = 'test-idempotency-key-0001') => fetch(`${base}/api${path}`, {
         method, headers: { Origin: 'http://localhost:5173', Authorization: `Bearer ${token(id)}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method === 'POST' && (path.endsWith('/generate') || path.endsWith('/regenerate')) ? { 'Idempotency-Key': key } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        ...(body ? { body: JSON.stringify(path.endsWith('/generate') ? { manualApplicantContext: 'Real work experience and achievements '.repeat(6), ...body } : body) } : {}),
     });
     assert.deepEqual(await (await request('/ai/access')).json(), { enabled: true });
     assert.deepEqual(await (await request('/ai/access', 'GET', null, otherId)).json(), { enabled: false });
@@ -218,28 +223,40 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     assert.equal((await request(`/applications/${otherId}/cover-letters/generate`, 'POST', {})).status, 404);
     assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { tone: 'bad' })).status, 400);
     assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { companyWebsite: 'javascript:bad' })).status, 400);
+    assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { manualApplicantContext: '' })).status, 400);
+    Resume.findOne = () => ({ select: async () => null });
+    assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { resumeId: otherId })).status, 400);
+    Resume.findOne = originals.resume;
+    account.aiPolicyConsent = null;
+    assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', {})).status, 400);
+    account.aiPolicyConsent = { version: AI_POLICY_VERSION, acceptedAt: new Date() };
     const generated = await request(`/applications/${jobId}/cover-letters/generate`, 'POST', {});
     assert.equal(generated.status, 201);
     assert.equal((await generated.json()).usage.totalTokens, 150);
-    assert.match(prompt, /"technicalSkills":"React"/);
-    assert.match(prompt, /"tone":"formal"/);
+    assert.match(prompt, /"additionalFacts":"Real work experience/);
+    assert.match(prompt, /"tone":"professional"/);
     assert.equal(versions[0].creationType, 'generated');
     assert.equal(logs[0].totalTokens, 150);
     assert.equal(transactions.filter((item) => item.transactionType === 'consume').length, 1);
     const replay = await request(`/applications/${jobId}/cover-letters/generate`, 'POST', {});
     assert.equal(replay.status, 200);
     assert.equal(versions.length, 1);
-    const changedKey = await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { tone: 'fun' });
+    const changedKey = await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { tone: 'creative' });
     assert.equal(changedKey.status, 409);
     assert.equal((await changedKey.json()).code, 'IDEMPOTENCY_CONFLICT');
     assert.equal((await (await request(`/applications/${jobId}/cover-letters`)).json()).coverLetters.length, 1);
     assert.equal((await request(`/cover-letters/${letterId}`, 'GET', null, otherId)).status, 404);
+    assert.equal((await request(`/cover-letters/${letterId}/pdf`, 'GET', null, otherId)).status, 404);
     process.env.AI_ALLOWED_USER_IDS = `${userId},${otherId}`;
     assert.equal((await request(`/applications/${jobId}/cover-letters`, 'GET', null, otherId)).status, 404);
     assert.equal((await request(`/cover-letters/${letterId}`, 'GET', null, otherId)).status, 404);
     assert.equal((await request(`/cover-letters/${letterId}`, 'PATCH', { content: 'Stolen', baseVersion: 1 }, otherId)).status, 404);
     process.env.AI_ALLOWED_USER_IDS = userId;
     assert.equal((await (await request(`/cover-letters/${letterId}`)).json()).coverLetter.content, letter.content);
+    const pdf = await request(`/cover-letters/${letterId}/pdf`);
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
     process.env.AI_ENABLED = 'false';
     assert.equal((await request(`/applications/${jobId}/cover-letters`)).status, 200);
     assert.equal((await request(`/cover-letters/${letterId}`)).status, 200);

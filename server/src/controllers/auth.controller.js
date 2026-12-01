@@ -11,6 +11,8 @@ import AIUsageLog from '../models/AIUsageLog.js';
 import CreditBalance from '../models/CreditBalance.js';
 import CreditTransaction from '../models/CreditTransaction.js';
 import AIRequest from '../models/AIRequest.js';
+import Resume from '../models/Resume.js';
+import { deleteResumeFile } from '../services/resumeStorage.js';
 import { clearSession, createSession } from '../auth/session.js';
 
 const googleClient = new OAuth2Client();
@@ -19,7 +21,7 @@ const publicUser = (user) => ({
     name: user.name,
     email: user.email,
     provider: user.provider || 'password',
-    avatarUrl: user.avatarUrl || null,
+    avatarUrl: user.avatarHidden ? null : user.hasAvatar ? `/api/auth/avatar?v=${new Date(user.updatedAt || Date.now()).getTime()}` : user.avatarUrl || null,
 });
 
 const sendAuthResponse = (res, statusCode, user) => {
@@ -78,6 +80,38 @@ export async function login(req, res, next) {
 
 export function getMe(req, res) {
     res.json({ user: publicUser(req.user) });
+}
+
+export async function getAvatar(req, res, next) {
+    try {
+        const user = await User.findById(req.user._id).select('+avatarData');
+        if (!user?.hasAvatar || !user.avatarData) return res.status(404).json({ message: 'Profile picture not found' });
+        res.set({ 'Content-Type': user.avatarMimeType, 'X-Content-Type-Options': 'nosniff' });
+        res.send(user.avatarData);
+    } catch (error) { next(error); }
+}
+
+export async function updateAvatar(req, res, next) {
+    try {
+        const buffer = req.file?.buffer;
+        if (!buffer) return res.status(400).json({ message: 'Choose a PNG, JPEG, or WebP picture' });
+        const png = buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+        const jpeg = buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+        const webp = buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP';
+        const mime = png ? 'image/png' : jpeg ? 'image/jpeg' : webp ? 'image/webp' : null;
+        if (!mime) return res.status(400).json({ message: 'Picture must be a valid PNG, JPEG, or WebP' });
+        const user = await User.findByIdAndUpdate(req.user._id,
+            { $set: { avatarData: buffer, avatarMimeType: mime, hasAvatar: true, avatarHidden: false } }, { new: true });
+        res.json({ user: publicUser(user) });
+    } catch (error) { next(error); }
+}
+
+export async function deleteAvatar(req, res, next) {
+    try {
+        const user = await User.findByIdAndUpdate(req.user._id,
+            { $unset: { avatarData: 1, avatarMimeType: 1 }, $set: { hasAvatar: false, avatarHidden: true } }, { new: true });
+        res.json({ user: publicUser(user) });
+    } catch (error) { next(error); }
 }
 
 export function logout(req, res) {
@@ -250,6 +284,9 @@ export async function deleteAccount(req, res, next) {
         await CoverLetterVersion.deleteMany({ coverLetter: { $in: letters.map((letter) => letter._id) } });
         await CoverLetter.deleteMany({ user: user._id });
         await CareerProfile.deleteMany({ user: user._id });
+        const resumes = await Resume.find({ user: user._id });
+        for (const resume of resumes) await deleteResumeFile(resume.fileKey);
+        await Resume.deleteMany({ user: user._id });
         await AIUsageLog.deleteMany({ user: user._id });
         await CreditBalance.deleteMany({ user: user._id });
         await CreditTransaction.deleteMany({ user: user._id });

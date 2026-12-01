@@ -8,7 +8,7 @@ import LegalPage from './pages/LegalPage';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Settings from './pages/Settings';
-import CareerProfile from './pages/CareerProfile';
+import Documents from './pages/Documents';
 
 export default function App() {
   return (
@@ -29,7 +29,8 @@ export default function App() {
         }
       />
       <Route path="/app/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-      <Route path="/app/career-profile" element={<ProtectedRoute><CareerProfile /></ProtectedRoute>} />
+      <Route path="/app/documents" element={<ProtectedRoute><Documents /></ProtectedRoute>} />
+      <Route path="/app/career-profile" element={<Navigate to="/app/documents" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

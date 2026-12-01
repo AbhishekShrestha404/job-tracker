@@ -46,6 +46,16 @@ export function AuthProvider({ children }) {
         setUser(data.user);
     };
 
+    const updateAvatar = async (file) => {
+        const form = new FormData(); form.append('picture', file);
+        const { data } = await api.post('/auth/avatar', form);
+        setUser(data.user);
+    };
+    const deleteAvatar = async () => {
+        const { data } = await api.delete('/auth/avatar');
+        setUser(data.user);
+    };
+
     const changePassword = async (currentPassword, newPassword) => {
         const { data } = await api.patch('/auth/password', { currentPassword, newPassword });
         setUser(data.user);
@@ -57,7 +67,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, googleLogin, logout, updateProfile, changePassword, deleteAccount }}>
+        <AuthContext.Provider value={{ user, loading, login, register, googleLogin, logout, updateProfile, updateAvatar, deleteAvatar, changePassword, deleteAccount }}>
             {children}
         </AuthContext.Provider>
     );

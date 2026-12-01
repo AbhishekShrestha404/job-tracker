@@ -12,6 +12,7 @@ import AIUsageLog from '../src/models/AIUsageLog.js';
 import CreditBalance from '../src/models/CreditBalance.js';
 import CreditTransaction from '../src/models/CreditTransaction.js';
 import AIRequest from '../src/models/AIRequest.js';
+import Resume from '../src/models/Resume.js';
 
 process.env.JWT_SECRET = 'test-secret-for-api-route-checks';
 process.env.CLIENT_URL = 'http://localhost:5173';
@@ -39,6 +40,8 @@ test('authentication, validation, and ownership boundaries', async (t) => {
         findLetters: CoverLetter.find,
         deleteLetters: CoverLetter.deleteMany,
         deleteLetterVersions: CoverLetterVersion.deleteMany,
+        findResumes: Resume.find,
+        deleteResumes: Resume.deleteMany,
     };
     t.after(() => {
         User.create = originals.create;
@@ -56,6 +59,8 @@ test('authentication, validation, and ownership boundaries', async (t) => {
         CoverLetter.find = originals.findLetters;
         CoverLetter.deleteMany = originals.deleteLetters;
         CoverLetterVersion.deleteMany = originals.deleteLetterVersions;
+        Resume.find = originals.findResumes;
+        Resume.deleteMany = originals.deleteResumes;
     });
 
     const account = {
@@ -210,6 +215,8 @@ test('authentication, validation, and ownership boundaries', async (t) => {
     let deletedApplicationsFor;
     let deletedAccountFor;
     CoverLetter.find = () => ({ select: async () => [] });
+    Resume.find = async () => [];
+    Resume.deleteMany = async () => ({});
     for (const model of [CareerProfile, CoverLetter, CoverLetterVersion, AIUsageLog, CreditBalance, CreditTransaction, AIRequest])
         model.deleteMany = async () => ({});
     Application.deleteMany = async (filter) => { deletedApplicationsFor = filter.user; };

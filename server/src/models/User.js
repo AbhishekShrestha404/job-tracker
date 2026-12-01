@@ -25,11 +25,19 @@ const userSchema = new mongoose.Schema(
         },
         googleId: { type: String, unique: true, sparse: true, select: false },
         avatarUrl: { type: String, trim: true },
+        avatarData: { type: Buffer, select: false },
+        avatarMimeType: { type: String, enum: ['image/png', 'image/jpeg', 'image/webp'] },
+        hasAvatar: { type: Boolean, default: false },
+        avatarHidden: { type: Boolean, default: false },
         provider: { type: String, enum: ['password', 'google'], default: 'password' },
         resetPasswordToken: { type: String, select: false },
         resetPasswordExpires: { type: Date, select: false },
         sessionVersion: { type: Number, default: 0 },
         aiActiveRequests: { type: Number, default: 0, min: 0 },
+        aiPolicyConsent: {
+            version: { type: String },
+            acceptedAt: { type: Date },
+        },
     },
     { timestamps: true }
 );

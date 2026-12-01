@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import GoogleSignIn from '../components/GoogleSignIn';
 
 export default function Settings() {
-    const { user, updateProfile, changePassword, deleteAccount } = useAuth();
+    const { user, updateProfile, updateAvatar, deleteAvatar, changePassword, deleteAccount } = useAuth();
     const [name, setName] = useState(user.name);
     const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
     const [profileMessage, setProfileMessage] = useState('');
@@ -56,6 +56,18 @@ export default function Settings() {
         <section className="settings-section">
             <h3>Profile</h3>
             <p>Signed in as {user.email} using {user.provider === 'google' ? 'Google' : 'email and password'}.</p>
+            <div><label htmlFor="account-picture">Profile picture (optional, PNG/JPEG/WebP, up to 1 MB)</label><input id="account-picture" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={async (event) => {
+                const file = event.target.files?.[0]; if (!file) return;
+                setBusy(true); setProfileMessage('');
+                try { await updateAvatar(file); setProfileMessage('Profile picture updated.'); }
+                catch (err) { setProfileMessage(err.response?.data?.message || 'Could not upload picture.'); }
+                finally { setBusy(false); event.target.value = ''; }
+            }} />{user.avatarUrl && <button type="button" disabled={busy} onClick={async () => {
+                setBusy(true); setProfileMessage('');
+                try { await deleteAvatar(); setProfileMessage('Profile picture removed.'); }
+                catch (err) { setProfileMessage(err.response?.data?.message || 'Could not remove picture.'); }
+                finally { setBusy(false); }
+            }}>Remove picture</button>}</div>
             <form onSubmit={saveProfile}>
                 <label htmlFor="account-name">Name</label>
                 <input id="account-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={50} required />

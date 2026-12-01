@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import GoogleSignIn from '../components/GoogleSignIn';
+import api from '../api/client';
 
 export default function Register() {
     const { user, loading, register, googleLogin } = useAuth();
@@ -11,6 +12,7 @@ export default function Register() {
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [resume, setResume] = useState(null);
 
     if (loading) return <p className="center">Loading...</p>;
     if (user) return <Navigate to="/app" replace />;
@@ -37,7 +39,12 @@ export default function Register() {
         setSubmitting(true);
         try {
             await register(`${firstName} ${lastName}`, form.email.trim(), form.password);
-            navigate('/app', { replace: true });
+            if (resume) {
+                const data = new FormData(); data.append('file', resume);
+                try { await api.post('/resumes', data); }
+                catch { navigate('/app/documents', { replace: true, state: { uploadError: true } }); return; }
+            }
+            navigate(resume ? '/app/documents' : '/app', { replace: true });
         } catch (err) {
             setError(err.response?.data?.message || 'Could not create your account. Please try again.');
         } finally {
@@ -49,7 +56,12 @@ export default function Register() {
         setError('');
         try {
             await googleLogin(credential);
-            navigate('/app', { replace: true });
+            if (resume) {
+                const data = new FormData(); data.append('file', resume);
+                try { await api.post('/resumes', data); }
+                catch { navigate('/app/documents', { replace: true, state: { uploadError: true } }); return; }
+            }
+            navigate(resume ? '/app/documents' : '/app', { replace: true });
         } catch (err) {
             setError(err.response?.data?.message || 'Google sign in failed. Please try again.');
         }
@@ -69,6 +81,7 @@ export default function Register() {
                     <div className="auth-password-wrap"><input id="register-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={handleChange} minLength={8} required /><button className="auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button></div>
                 </div>
                 <div className="auth-field"><label htmlFor="register-confirm-password">Confirm password</label><input id="register-confirm-password" type={showPassword ? 'text' : 'password'} name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={handleChange} minLength={8} required /></div>
+                <div className="auth-field"><label htmlFor="register-resume">Resume (optional, PDF or DOCX, up to 5 MB)</label><input id="register-resume" type="file" accept=".pdf,.docx" onChange={(event) => setResume(event.target.files?.[0] || null)} /></div>
                 <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? 'Creating account…' : 'Create account'}</button>
             </form>
             {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="auth-social"><span>or</span><GoogleSignIn text="signup_with" onCredential={handleGoogle} onError={setError} /></div>}

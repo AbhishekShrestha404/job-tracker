@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function mockApi(page) {
-  const state = { signedIn: false, applications: [], careerProfile: { skills: 'React' }, coverLetters: [], versions: {}, credits: 10, aiEnabled: false, usageUnavailable: false };
+  const state = { signedIn: false, applications: [], resumes: [], coverLetters: [], versions: {}, credits: 10, aiEnabled: false, usageUnavailable: false, consent: null };
   const user = { id: 'user-1', name: 'Test User', email: 'test@example.com', provider: 'password' };
   const reply = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 
@@ -10,7 +10,8 @@ async function mockApi(page) {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const method = request.method();
-    const body = request.postDataJSON?.() || {};
+    let body = {};
+    if (request.headers()['content-type']?.includes('application/json')) body = request.postDataJSON() || {};
 
     if (path === '/api/auth/me' && method === 'GET')
       return reply(route, state.signedIn ? 200 : 401, state.signedIn ? { user } : { message: 'Not signed in' });
@@ -31,6 +32,32 @@ async function mockApi(page) {
       return reply(route, 200, { message: 'Signed out' });
     }
     if (!state.signedIn) return reply(route, 401, { message: 'Not signed in' });
+    if (path === '/api/ai/policy' && method === 'GET') return reply(route, 200, { version: '2026-12-01', consent: state.consent });
+    if (path === '/api/ai/policy/accept' && method === 'POST') {
+      state.consent = { version: body.version, acceptedAt: new Date().toISOString() };
+      return reply(route, 200, { version: '2026-12-01', consent: state.consent });
+    }
+    if (path === '/api/resumes' && method === 'GET') return reply(route, 200, { resumes: state.resumes });
+    if (path === '/api/resumes' && method === 'POST') {
+      const resume = { _id: `resume-${state.resumes.length + 1}`, name: 'uploaded.pdf', isDefault: !state.resumes.length,
+        processingStatus: 'ready', mimeType: 'application/pdf', createdAt: new Date().toISOString() };
+      state.resumes.push(resume); return reply(route, 201, { resume });
+    }
+    if (path.match(/^\/api\/resumes\/[^/]+$/) && method === 'PATCH') {
+      const resume = state.resumes.find((item) => item._id === path.split('/')[3]);
+      if (!resume) return reply(route, 404, { message: 'Resume not found' });
+      if (body.isDefault) { state.resumes.forEach((item) => { item.isDefault = false; }); resume.isDefault = true; }
+      if (body.name) resume.name = body.name;
+      return reply(route, 200, { resume });
+    }
+    if (path.match(/^\/api\/resumes\/[^/]+\/retry$/) && method === 'POST') {
+      const resume = state.resumes.find((item) => item._id === path.split('/')[3]); resume.processingStatus = 'ready';
+      return reply(route, 200, { resume });
+    }
+    if (path.match(/^\/api\/resumes\/[^/]+$/) && method === 'DELETE') {
+      state.resumes = state.resumes.filter((item) => item._id !== path.split('/')[3]); return reply(route, 200, { message: 'Resume deleted' });
+    }
+    if (path === '/api/cover-letters' && method === 'GET') return reply(route, 200, { coverLetters: state.coverLetters.map((letter) => ({ ...letter, application: state.applications.find((app) => app._id === letter.application) })) });
     if (path === '/api/ai/access' && method === 'GET') return reply(route, 200, { enabled: state.aiEnabled });
     if (path === '/api/ai/usage' && method === 'GET' && state.usageUnavailable) return reply(route, 503, { message: 'Usage unavailable' });
     if (path === '/api/ai/usage' && method === 'GET') return reply(route, 200, { credits: {
@@ -86,12 +113,6 @@ async function mockApi(page) {
       }
       if (method === 'DELETE') { state.coverLetters = state.coverLetters.filter((item) => item._id !== id); return reply(route, 200, { message: 'Cover letter deleted' }); }
       return reply(route, 200, { coverLetter: letter });
-    }
-    if (path === '/api/career-profile' && method === 'GET')
-      return reply(route, 200, { profile: { fullName: user.name, email: user.email, ...state.careerProfile } });
-    if (path === '/api/career-profile' && method === 'PATCH') {
-      Object.assign(state.careerProfile, body);
-      return reply(route, 200, { profile: { fullName: user.name, email: user.email, ...state.careerProfile } });
     }
     if (path === '/api/auth/me' && method === 'PATCH') {
       user.name = body.name;
@@ -236,27 +257,37 @@ test('account settings update the profile and password', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test('career profile saves and clears optional information', async ({ page }) => {
+test('My Documents shows resumes and saved letters without a career profile', async ({ page }) => {
   const state = await mockApi(page);
+  state.resumes.push({ _id: 'resume-1', name: 'sample.pdf', isDefault: true, processingStatus: 'ready', mimeType: 'application/pdf', createdAt: new Date().toISOString() });
+  state.applications.push({ _id: 'app-1', role: 'Engineer', company: 'Acme' });
+  state.coverLetters.push({ _id: 'letter-1', application: 'app-1', title: 'Engineer at Acme', content: 'Saved draft.', currentVersion: 1, updatedAt: new Date().toISOString() });
+  state.versions['letter-1'] = [];
   await page.goto('/login');
   await page.getByLabel('Email address').fill('test@example.com');
   await page.getByLabel('Password', { exact: true }).fill('password123');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await page.getByRole('link', { name: 'Career profile' }).click();
-  await expect(page.getByRole('heading', { name: 'Career profile' })).toBeVisible();
-  await expect(page.getByLabel('Full name')).toHaveValue('Test User');
-  await expect(page.getByLabel('Email')).toHaveValue('test@example.com');
-  await page.getByLabel('Professional summary').fill('Platform engineer');
-  await page.getByLabel('Portfolio URL').fill('https://example.com');
-  await page.getByRole('button', { name: 'Save career profile' }).click();
-  await expect(page.getByRole('status')).toContainText('Career profile saved.');
-  expect(state.careerProfile.professionalSummary).toBe('Platform engineer');
-  await page.reload();
-  await expect(page.getByLabel('Professional summary')).toHaveValue('Platform engineer');
-  await page.getByLabel('Professional summary').clear();
-  await page.getByRole('button', { name: 'Save career profile' }).click();
-  await expect(page.getByRole('status')).toContainText('Career profile saved.');
-  expect(state.careerProfile.professionalSummary).toBe('');
+  await page.getByRole('link', { name: 'My documents' }).click();
+  await expect(page.getByRole('heading', { name: 'My documents' })).toBeVisible();
+  await expect(page.getByText('sample.pdf')).toBeVisible();
+  await page.getByRole('button', { name: /Cover Letters/ }).click();
+  await expect(page.getByText('Engineer at Acme')).toBeVisible();
+  await page.getByRole('button', { name: 'View / edit' }).click();
+  await page.getByLabel('Letter content').fill('Updated draft.');
+  await page.getByRole('button', { name: 'Save edits' }).click();
+  await expect.poll(() => state.coverLetters[0].content).toBe('Updated draft.');
+  await page.getByRole('button', { name: /Resumes/ }).click();
+  page.once('dialog', (dialog) => dialog.accept('renamed.pdf'));
+  await page.getByRole('button', { name: 'Rename' }).click();
+  await expect(page.getByText('renamed.pdf')).toBeVisible();
+  expect(state.resumes[0].name).toBe('renamed.pdf');
+  await page.getByLabel('Upload resume').setInputFiles({ name: 'another.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-synthetic test data') });
+  await expect(page.getByText('uploaded.pdf')).toBeVisible();
+  await page.getByRole('button', { name: 'Set default' }).click();
+  await expect.poll(() => state.resumes[1].isDefault).toBe(true);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('listitem').filter({ hasText: 'renamed.pdf' }).getByRole('button', { name: 'Delete' }).click();
+  await expect.poll(() => state.resumes.length).toBe(1);
 });
 
 test('restricted user generates, edits, copies and deletes a cover letter', async ({ page }) => {
@@ -276,10 +307,13 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   await form.getByRole('button', { name: 'Save application' }).click();
   await page.getByRole('button', { name: 'Generate cover letter' }).click();
   const workspace = page.getByRole('dialog', { name: 'Cover letter for Engineer' });
-  await expect(workspace.getByText('React', { exact: false })).toBeVisible();
-  await workspace.getByLabel('Job description').fill('Build a platform');
+  await workspace.getByLabel('I understand and consent to this AI writing policy').check();
+  await workspace.getByRole('button', { name: 'Continue' }).click();
+  await workspace.getByLabel('Job description (recommended)').fill('Build a platform');
+  await workspace.getByRole('button', { name: 'Continue' }).click();
+  await workspace.getByLabel('Additional professional facts').fill('I built React applications and collaborated with engineering teams to ship accessible interfaces. I designed reusable components and improved page performance through measurement and iteration.');
+  await workspace.getByRole('button', { name: 'Continue' }).click();
   await workspace.getByLabel('Tone').selectOption('confident');
-  await workspace.getByLabel('I understand and want to use AI writing').check();
   await workspace.getByRole('button', { name: 'Generate cover letter' }).click();
   await expect(workspace.getByRole('textbox', { name: 'Cover letter', exact: true })).toHaveValue(/My React experience/);
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Edited cover letter.');
@@ -287,38 +321,30 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   await workspace.getByRole('button', { name: 'Close cover letter' }).click();
   await expect(workspace).toBeVisible();
   await workspace.getByRole('button', { name: 'Save edits' }).click();
-  await expect(workspace.getByText('Cover letter saved.')).toBeVisible();
+  await expect(workspace.getByText('Edits saved.')).toBeVisible();
   expect(state.coverLetters[0].content).toBe('Edited cover letter.');
   const [download] = await Promise.all([page.waitForEvent('download'), workspace.getByRole('button', { name: 'Download .txt' }).click()]);
   expect(download.suggestedFilename()).toBe('cover-letter-acme-engineer.txt');
   expect(await readFile(await download.path(), 'utf8')).toBe('Edited cover letter.');
   expect(state.credits).toBe(9);
   await workspace.getByLabel('Revision instructions').fill('Make it shorter');
-  await workspace.getByRole('button', { name: /Regenerate/ }).click();
+  await workspace.getByRole('button', { name: 'Regenerate / refine' }).click();
   await expect(workspace.getByRole('textbox', { name: 'Cover letter', exact: true })).toHaveValue(/shorter revised letter/);
   await expect(workspace.getByText('8 of 10 credits available')).toBeVisible();
-  await workspace.getByRole('button', { name: 'Version 1' }).click();
-  await expect(workspace.getByLabel('Preview version 1')).toHaveValue(/My React experience/);
-  const [versionDownload] = await Promise.all([page.waitForEvent('download'), workspace.getByRole('button', { name: 'Download .txt' }).click()]);
-  expect(await readFile(await versionDownload.path(), 'utf8')).toContain('My React experience');
-  expect(state.credits).toBe(8);
-  await workspace.getByRole('button', { name: 'Restore as new revision' }).click();
-  await expect(workspace.getByText('Version restored as a new revision.')).toBeVisible();
   expect(state.credits).toBe(8);
   state.credits = 0;
   await workspace.getByRole('button', { name: 'Close cover letter' }).click();
   await page.getByRole('button', { name: 'Generate cover letter' }).click();
-  await workspace.getByLabel('I understand and want to use AI writing').check();
   await workspace.getByRole('button', { name: 'Letter 1' }).click();
-  await expect(workspace.getByRole('button', { name: /Regenerate/ })).toBeDisabled();
+  await expect(workspace.getByRole('button', { name: 'Regenerate / refine' })).toBeDisabled();
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Manual edit with no credits.');
   await workspace.getByRole('button', { name: 'Save edits' }).click();
-  await expect(workspace.getByText('Cover letter saved.')).toBeVisible();
+  await expect(workspace.getByText('Edits saved.')).toBeVisible();
   expect(state.credits).toBe(0);
-  await workspace.getByRole('button', { name: 'Copy text' }).click();
+  await workspace.getByRole('button', { name: 'Copy', exact: true }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Manual edit with no credits.');
   page.once('dialog', (dialog) => dialog.accept());
-  await workspace.getByRole('button', { name: 'Delete letter' }).click();
+  await workspace.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(workspace.getByText('Cover letter deleted.')).toBeVisible();
   expect(state.coverLetters).toHaveLength(0);
 });
@@ -344,7 +370,7 @@ test('saved letters remain editable and downloadable while AI is disabled', asyn
     content: state.coverLetters[0].content, creationType: 'generated', createdAt: new Date().toISOString() }];
   await page.getByRole('button', { name: 'Cover letters' }).click();
   const workspace = page.getByRole('dialog', { name: 'Cover letter for Engineer' });
-  await expect(workspace.getByText('AI generation is unavailable for this account', { exact: false })).toBeVisible();
+  await expect(workspace.getByText('AI writing is unavailable for this account', { exact: false })).toBeVisible();
   await expect(workspace.getByText('10 of 10 credits available', { exact: false })).toHaveCount(0);
   await workspace.getByRole('button', { name: 'Letter 1' }).click();
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Edited while AI is off.\n\nनमस्ते विश्व');

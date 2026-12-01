@@ -1,19 +1,26 @@
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import Application from '../models/Application.js';
-import CareerProfile from '../models/CareerProfile.js';
+import Resume from '../models/Resume.js';
 import CoverLetter from '../models/CoverLetter.js';
 import CoverLetterVersion from '../models/CoverLetterVersion.js';
 import { AIServiceError, createAIService, readAIConfig } from '../services/ai.js';
 import { buildCoverLetterPrompt, buildRegenerationPrompt, coverLetterOptions, coverLetterSystemPrompt, regenerationSystemPrompt } from '../services/coverLetterPrompt.js';
 import { UsageError, completeAIRequest, failAIRequest, findIdempotentRequest, getCreditUsage, readUsageConfig, reserveAIRequest, recordLateUsage } from '../services/aiCredits.js';
 import { logAIEvent } from '../services/aiTelemetry.js';
+import { AI_POLICY_VERSION } from '../services/aiPolicy.js';
+import PDFDocument from 'pdfkit';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const devanagariFont = require.resolve('@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf');
 
 const detailLimits = {
+    jobTitle: 150, companyName: 150,
     jobDescription: 12000, companyWebsite: 2048, companyAddress: 500,
     contactPerson: 150, contactDesignation: 150, contactEmail: 254, contactPhone: 50,
 };
-const preferenceFields = ['tone', 'language', 'length', 'additionalContext'];
+const preferenceFields = ['tone', 'language', 'length', 'additionalContext', 'resumeId', 'manualApplicantContext'];
 class InputError extends Error {}
 
 function parseRequest(body) {
@@ -37,7 +44,7 @@ function parseRequest(body) {
         } catch { throw new InputError('Company website must be a valid http:// or https:// URL'); }
     }
     if (details.contactEmail && !/^\S+@\S+\.\S+$/.test(details.contactEmail)) throw new InputError('Contact email is invalid');
-    const tone = body.tone ?? 'formal';
+    const tone = body.tone ?? 'professional';
     const language = body.language ?? 'en';
     const length = body.length ?? 'medium';
     if (!coverLetterOptions.tones.includes(tone)) throw new InputError('Unsupported tone');
@@ -48,7 +55,30 @@ function parseRequest(body) {
     if (body.additionalContext !== undefined && typeof body.additionalContext !== 'string') throw new InputError('Additional context must be text');
     const additionalContext = (body.additionalContext || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
     if (additionalContext.length > maxContext) throw new InputError('Additional context is too long');
-    return { details, preferences: { tone, language, length, additionalContext } };
+    if (body.resumeId !== undefined && body.resumeId !== null && (typeof body.resumeId !== 'string' || !mongoose.isValidObjectId(body.resumeId)))
+        throw new InputError('Invalid resume ID');
+    if (body.manualApplicantContext !== undefined && typeof body.manualApplicantContext !== 'string')
+        throw new InputError('Applicant context must be text');
+    const manualApplicantContext = (body.manualApplicantContext || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+    if (manualApplicantContext.length > 5000) throw new InputError('Applicant context is too long');
+    return { details, preferences: { tone, language, length, additionalContext }, resumeId: body.resumeId || null, manualApplicantContext };
+}
+
+async function applicantSource(userId, resumeId, manualApplicantContext, allowDraftOnly = false) {
+    let resume = null;
+    if (resumeId) {
+        resume = await Resume.findOne({ _id: resumeId, user: userId }).select('+extractedText');
+        if (!resume) throw new InputError('Resume not found');
+        if (resume.processingStatus !== 'ready' || !resume.extractedText?.trim()) throw new InputError('Resume is not ready. Retry extraction or choose another resume');
+    }
+    if (!resume && !allowDraftOnly && (manualApplicantContext.length < 150 || manualApplicantContext.split(/\s+/).length < 20))
+        throw new InputError('Add at least 150 characters and 20 words of professional facts or choose a ready resume');
+    return { resume, resumeText: resume?.extractedText || '' };
+}
+
+function requirePolicy(req) {
+    if (req.user.aiPolicyConsent?.version !== AI_POLICY_VERSION || !req.user.aiPolicyConsent?.acceptedAt)
+        throw new InputError('Accept the current AI writing policy before generating');
 }
 
 function sendAIError(res, error) {
@@ -133,19 +163,24 @@ async function runAI({ req, res, next, feature, application, letter, prompt, sys
 
 export async function generateCoverLetter(req, res, next) {
     try {
+        requirePolicy(req);
         if (!mongoose.isValidObjectId(req.params.jobId)) return res.status(400).json({ message: 'Invalid application ID' });
         const application = await Application.findOne({ _id: req.params.jobId, user: req.user._id });
         if (!application) return res.status(404).json({ message: 'Application not found' });
-        if (!application.role?.trim() || !application.company?.trim())
-            return res.status(400).json({ message: 'Add a job title and company name to the application first' });
-        const { details, preferences } = parseRequest(req.body);
-        const profile = await CareerProfile.findOne({ user: req.user._id });
-        const prompt = buildCoverLetterPrompt({ user: req.user, profile, application, details, preferences });
+        const { details, preferences, resumeId, manualApplicantContext } = parseRequest(req.body);
+        if (!details.jobTitle) details.jobTitle = application.role;
+        if (!details.companyName) details.companyName = application.company;
+        if (!details.jobTitle?.trim() || !details.companyName?.trim()) throw new InputError('Job title and company name are required');
+        const { resume, resumeText } = await applicantSource(req.user._id, resumeId, manualApplicantContext);
+        const prompt = buildCoverLetterPrompt({ application, details, preferences, resumeText, manualApplicantContext });
         return runAI({ req, res, next, feature: 'generation', application, prompt,
-            systemInstruction: coverLetterSystemPrompt, preferences, details, hashData: { details, preferences },
+            systemInstruction: coverLetterSystemPrompt, preferences, details, hashData: { details, preferences, resumeId, manualApplicantContext },
             persist: async (session, content) => {
                 const [letter] = await CoverLetter.create([{ user: req.user._id, application: application._id,
-                    content, currentVersion: 1, sourceDetails: details }], { session });
+                    content, currentVersion: 1, resume: resume?._id || null,
+                    title: `${details.jobTitle} at ${details.companyName}`.slice(0, 200),
+                    generationPreferences: preferences,
+                    sourceDetails: { ...details, manualApplicantContext } }], { session });
                 await CoverLetterVersion.create([{ coverLetter: letter._id, versionNumber: 1, content,
                     tone: preferences.tone, language: preferences.language, length: preferences.length,
                     additionalContext: preferences.additionalContext, creationType: 'generated' }], { session });
@@ -160,6 +195,7 @@ export async function generateCoverLetter(req, res, next) {
 
 export async function regenerateCoverLetter(req, res, next) {
     try {
+        requirePolicy(req);
         if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid cover letter ID' });
         const letter = await CoverLetter.findOne({ _id: req.params.id, user: req.user._id });
         if (!letter) return res.status(404).json({ message: 'Cover letter not found' });
@@ -180,9 +216,10 @@ export async function regenerateCoverLetter(req, res, next) {
         const duplicate = await findIdempotentRequest(req.user._id, requestKey(req), payloadHash('regeneration', letter._id, hashData));
         if (duplicate) return res.json(resultResponse(duplicate));
         if (body.baseVersion !== letter.currentVersion) throw new UsageError('STALE_VERSION', 'This cover letter has a newer version. Reload it before refining');
-        const profile = await CareerProfile.findOne({ user: req.user._id });
         const details = letter.sourceDetails || {};
-        const prompt = buildRegenerationPrompt({ user: req.user, profile, application, details,
+        const { resumeText } = await applicantSource(req.user._id, letter.resume, details.manualApplicantContext || '', true);
+        const prompt = buildRegenerationPrompt({ user: req.user, application, details, resumeText,
+            manualApplicantContext: details.manualApplicantContext || '',
             preferences, currentContent: body.currentContent.trim(), instructions });
         return runAI({ req, res, next, feature: 'regeneration', application, letter, baseVersion: body.baseVersion,
             prompt, systemInstruction: regenerationSystemPrompt, preferences, details,
@@ -196,6 +233,7 @@ export async function regenerateCoverLetter(req, res, next) {
                     revisionInstructions: instructions, creationType: 'generated' }], { session });
                 current.content = content;
                 current.currentVersion = version;
+                current.generationPreferences = preferences;
                 await current.save({ session });
                 return { coverLetterId: current._id, version, content };
             } });
@@ -218,6 +256,29 @@ export async function listCoverLetters(req, res, next) {
         if (!application) return res.status(404).json({ message: 'Application not found' });
         const letters = await CoverLetter.find({ user: req.user._id, application: application._id }).sort({ updatedAt: -1 });
         res.json({ coverLetters: letters });
+    } catch (error) { next(error); }
+}
+
+export async function listAllCoverLetters(req, res, next) {
+    try {
+        const letters = await CoverLetter.find({ user: req.user._id }).sort({ updatedAt: -1 })
+            .populate('application', 'role company');
+        res.json({ coverLetters: letters });
+    } catch (error) { next(error); }
+}
+
+export async function downloadCoverLetterPDF(req, res, next) {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid cover letter ID' });
+        const letter = await CoverLetter.findOne({ _id: req.params.id, user: req.user._id });
+        if (!letter) return res.status(404).json({ message: 'Cover letter not found' });
+        const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: letter.title || 'Cover letter' } });
+        res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="cover-letter-${letter._id}.pdf"`, 'X-Content-Type-Options': 'nosniff' });
+        doc.on('error', next);
+        doc.pipe(res);
+        if (/[\u0900-\u097F]/.test(letter.content)) doc.font(devanagariFont);
+        doc.fontSize(11).text(letter.content, { lineGap: 5 });
+        doc.end();
     } catch (error) { next(error); }
 }
 
