@@ -58,6 +58,8 @@ async function mockApi(page) {
       state.resumes = state.resumes.filter((item) => item._id !== path.split('/')[3]); return reply(route, 200, { message: 'Resume deleted' });
     }
     if (path === '/api/cover-letters' && method === 'GET') return reply(route, 200, { coverLetters: state.coverLetters.map((letter) => ({ ...letter, application: state.applications.find((app) => app._id === letter.application) })) });
+    if (path.match(/^\/api\/cover-letters\/[^/]+\/pdf$/) && method === 'GET')
+      return route.fulfill({ status: 200, contentType: 'application/pdf', body: Buffer.from('%PDF-1.4\nmock pdf') });
     if (path === '/api/ai/access' && method === 'GET') return reply(route, 200, { enabled: state.aiEnabled });
     if (path === '/api/ai/usage' && method === 'GET' && state.usageUnavailable) return reply(route, 503, { message: 'Usage unavailable' });
     if (path === '/api/ai/usage' && method === 'GET') return reply(route, 200, { credits: {
@@ -293,6 +295,7 @@ test('My Documents shows resumes and saved letters without a career profile', as
 test('restricted user generates, edits, copies and deletes a cover letter', async ({ page }) => {
   const state = await mockApi(page);
   state.aiEnabled = true;
+  state.resumes.push({ _id: 'resume-1', name: 'sample.pdf', isDefault: true, processingStatus: 'ready', mimeType: 'application/pdf', createdAt: new Date().toISOString() });
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/login');
   await page.getByLabel('Email address').fill('test@example.com');
@@ -303,15 +306,25 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   await form.getByLabel('Job URL *').fill('https://example.com/job');
   await form.getByLabel('Job title *').fill('Engineer');
   await form.getByLabel('Company name *').fill('Acme');
+  await form.getByLabel('Location').fill('Kathmandu');
   await form.getByLabel('Application deadline *').fill('2026-12-31');
   await form.getByRole('button', { name: 'Save application' }).click();
   await page.getByRole('button', { name: 'Generate cover letter' }).click();
   const workspace = page.getByRole('dialog', { name: 'Cover letter for Engineer' });
   await workspace.getByLabel('I understand and consent to this AI writing policy').check();
   await workspace.getByRole('button', { name: 'Continue' }).click();
+  await expect(workspace.getByLabel('Company address or location')).toHaveValue('Kathmandu');
   await workspace.getByLabel('Job description (recommended)').fill('Build a platform');
   await workspace.getByRole('button', { name: 'Continue' }).click();
-  await workspace.getByLabel('Additional professional facts').fill('I built React applications and collaborated with engineering teams to ship accessible interfaces. I designed reusable components and improved page performance through measurement and iteration.');
+  await expect(workspace.getByRole('combobox', { name: 'Resume' })).toHaveValue('resume-1');
+  await expect(workspace.getByLabel('Professional facts')).toHaveCount(0);
+  await expect(workspace.getByLabel('Select resume file')).toBeHidden();
+  const fileChooser = page.waitForEvent('filechooser');
+  await workspace.getByRole('combobox', { name: 'Resume' }).selectOption('__upload__');
+  await (await fileChooser).setFiles({ name: 'new.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-synthetic test data') });
+  await expect(workspace.getByRole('combobox', { name: 'Resume' })).toHaveValue('resume-2');
+  await workspace.getByRole('button', { name: 'Add optional details' }).click();
+  await workspace.getByLabel('Professional facts').fill('I built React applications and collaborated with engineering teams to ship accessible interfaces.');
   await workspace.getByRole('button', { name: 'Continue' }).click();
   await workspace.getByLabel('Tone').selectOption('confident');
   await workspace.getByRole('button', { name: 'Generate cover letter' }).click();
@@ -323,12 +336,12 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   await workspace.getByRole('button', { name: 'Save edits' }).click();
   await expect(workspace.getByText('Edits saved.')).toBeVisible();
   expect(state.coverLetters[0].content).toBe('Edited cover letter.');
-  const [download] = await Promise.all([page.waitForEvent('download'), workspace.getByRole('button', { name: 'Download .txt' }).click()]);
-  expect(download.suggestedFilename()).toBe('cover-letter-acme-engineer.txt');
-  expect(await readFile(await download.path(), 'utf8')).toBe('Edited cover letter.');
+  const [download] = await Promise.all([page.waitForEvent('download'), workspace.getByRole('button', { name: 'Download PDF' }).click()]);
+  expect(download.suggestedFilename()).toBe('cover-letter-letter-1.pdf');
+  expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe('%PDF-');
   expect(state.credits).toBe(9);
   await workspace.getByLabel('Revision instructions').fill('Make it shorter');
-  await workspace.getByRole('button', { name: 'Regenerate / refine' }).click();
+  await workspace.getByRole('button', { name: 'Refine', exact: true }).click();
   await expect(workspace.getByRole('textbox', { name: 'Cover letter', exact: true })).toHaveValue(/shorter revised letter/);
   await expect(workspace.getByText('8 of 10 credits available')).toBeVisible();
   expect(state.credits).toBe(8);
@@ -336,15 +349,15 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   await workspace.getByRole('button', { name: 'Close cover letter' }).click();
   await page.getByRole('button', { name: 'Generate cover letter' }).click();
   await workspace.getByRole('button', { name: 'Letter 1' }).click();
-  await expect(workspace.getByRole('button', { name: 'Regenerate / refine' })).toBeDisabled();
+  await expect(workspace.getByRole('button', { name: 'Refine', exact: true })).toBeDisabled();
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Manual edit with no credits.');
   await workspace.getByRole('button', { name: 'Save edits' }).click();
   await expect(workspace.getByText('Edits saved.')).toBeVisible();
   expect(state.credits).toBe(0);
-  await workspace.getByRole('button', { name: 'Copy', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Copy cover letter' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Manual edit with no credits.');
   page.once('dialog', (dialog) => dialog.accept());
-  await workspace.getByRole('button', { name: 'Delete', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Delete cover letter' }).click();
   await expect(workspace.getByText('Cover letter deleted.')).toBeVisible();
   expect(state.coverLetters).toHaveLength(0);
 });
@@ -375,9 +388,9 @@ test('saved letters remain editable and downloadable while AI is disabled', asyn
   await workspace.getByRole('button', { name: 'Letter 1' }).click();
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Edited while AI is off.\n\nनमस्ते विश्व');
   await workspace.getByRole('button', { name: 'Save edits' }).click();
-  const [download] = await Promise.all([page.waitForEvent('download'), workspace.getByRole('button', { name: 'Download .txt' }).click()]);
-  expect(download.suggestedFilename()).toBe('cover-letter-acme-labs-engineer.txt');
-  expect(await readFile(await download.path(), 'utf8')).toBe('Edited while AI is off.\n\nनमस्ते विश्व');
+  const [download] = await Promise.all([page.waitForEvent('download'), workspace.getByRole('button', { name: 'Download PDF' }).click()]);
+  expect(download.suggestedFilename()).toBe('cover-letter-letter-1.pdf');
+  expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe('%PDF-');
   expect(state.credits).toBe(10);
 });
 

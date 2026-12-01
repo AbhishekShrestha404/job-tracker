@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import api from '../api/client';
-import { downloadCoverLetter } from '../utils/coverLetterExport';
 import './Documents.css';
 
 const loadDocuments = () => Promise.all([api.get('/resumes'), api.get('/cover-letters')]);
@@ -88,12 +87,11 @@ export default function Documents() {
         </li>)}</ul> : <p className="documents-empty">No resumes yet. Upload a PDF or DOCX to reuse it when writing letters.</p>}</section>}
         {showLetters && <section className="documents-section"><h2>Cover letters</h2>{letters.length ? <ul className="documents-list">{letters.map((letter) => <li key={letter._id}>
             <div className="documents-icon">CL</div><div className="documents-info"><strong>{letter.title || `Cover letter for ${letter.application?.role || 'application'}`}</strong><small>{letter.application?.company || 'Job application'} · Updated {new Date(letter.updatedAt).toLocaleDateString()}</small></div>
-            <div className="documents-actions"><button onClick={() => openLetter(letter._id)}>View / edit</button><Link to="/app">Open job</Link><button onClick={() => downloadCoverLetter(preview?._id === letter._id ? draft : letter.content, letter.application?.company, letter.application?.role)}>Download .txt</button>
+            <div className="documents-actions"><button onClick={() => openLetter(letter._id)}>View / edit</button><Link to="/app">Open job</Link>
                 <button onClick={() => { if (preview?._id === letter._id && previewDirty) { setError('Save edits before downloading a PDF.'); return; } act(async () => { const { data } = await api.get(`/cover-letters/${letter._id}/pdf`, { responseType: 'blob' }); const url = URL.createObjectURL(data); const a = document.createElement('a'); a.href = url; a.download = `cover-letter-${letter._id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }, 'PDF downloaded.'); }}>Download PDF</button></div>
         </li>)}</ul> : <p className="documents-empty">No cover letters yet. Open a tracked job to write one.</p>}
             {preview && <div className="documents-preview"><h3>{preview.title || 'Cover letter'}</h3><label htmlFor="documents-letter-content">Letter content</label><textarea id="documents-letter-content" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={15000} rows={16} />
-                <div className="documents-actions"><button disabled={!previewDirty || busy} onClick={saveLetter}>Save edits</button><button onClick={() => navigator.clipboard.writeText(draft).then(() => setNotice('Copied.')).catch(() => setError('Could not copy text.'))}>Copy</button>
-                    <button onClick={() => downloadCoverLetter(draft, preview.sourceDetails?.companyName, preview.sourceDetails?.jobTitle)}>Download .txt</button><button onClick={() => { if (!previewDirty || window.confirm('Discard unsaved edits?')) { setPreview(null); setDraft(''); } }}>Close</button></div></div>}
+                <div className="documents-actions"><button disabled={!previewDirty || busy} onClick={saveLetter}>Save edits</button><button onClick={() => navigator.clipboard.writeText(draft).then(() => setNotice('Copied.')).catch(() => setError('Could not copy text.'))}>Copy</button><button onClick={() => { if (!previewDirty || window.confirm('Discard unsaved edits?')) { setPreview(null); setDraft(''); } }}>Close</button></div></div>}
         </section>}
     </main></>;
 }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
-import { downloadCoverLetter } from '../utils/coverLetterExport';
 import './CoverLetterWorkspace.css';
 
+const physicalLocation = (value) => typeof value === 'string' &&
+    !/\b(remote|hybrid|work from home|anywhere)\b/i.test(value) ? value.trim() : '';
 const initialForm = (job) => ({ jobTitle: job.role || '', companyName: job.company || '',
-    jobDescription: job.description || '', companyAddress: '', contactPerson: '', contactDesignation: '',
+    jobDescription: job.description || '', companyAddress: physicalLocation(job.location), contactPerson: '', contactDesignation: '',
     contactEmail: '', resumeId: '', manualApplicantContext: '', tone: 'professional', language: 'en',
     length: 'medium', additionalContext: '' });
 const tones = ['professional', 'formal', 'confident', 'enthusiastic', 'conversational', 'creative'];
@@ -13,6 +14,7 @@ const tones = ['professional', 'formal', 'confident', 'enthusiastic', 'conversat
 export default function CoverLetterWorkspace({ application, aiEnabled, onClose }) {
     const dialog = useRef(null);
     const closeButton = useRef(null);
+    const resumeFileInput = useRef(null);
     const generateKey = useRef(null);
     const regenerateKey = useRef(null);
     const [step, setStep] = useState(1);
@@ -29,6 +31,7 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    const [showExtraFacts, setShowExtraFacts] = useState(false);
 
     const dirty = !!active && draft !== active.content;
     const policyCurrent = policy?.consent?.version === policy?.version && !!policy?.consent?.acceptedAt;
@@ -66,6 +69,11 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
         return () => window.removeEventListener('beforeunload', warn);
     }, [dirty]);
     const change = (event) => { setForm((current) => ({ ...current, [event.target.name]: event.target.value })); generateKey.current = null; };
+    const chooseResume = (event) => {
+        if (event.target.value === '__upload__') { event.target.value = form.resumeId; resumeFileInput.current?.click(); return; }
+        if (event.target.value && form.manualApplicantContext.trim()) setShowExtraFacts(true);
+        change(event);
+    };
     const refreshCredits = () => api.get('/ai/usage').then(({ data }) => setCredits(data.credits));
     const fail = (err, fallback) => setError(err.response?.data?.message || fallback);
     const acceptPolicy = async () => {
@@ -82,7 +90,10 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
             const data = new FormData(); data.append('file', file);
             const response = await api.post('/resumes', data);
             const { data: list } = await api.get('/resumes'); setResumes(list.resumes);
-            if (response.data.resume.processingStatus === 'ready') setForm((current) => ({ ...current, resumeId: response.data.resume._id }));
+            if (response.data.resume.processingStatus === 'ready') {
+                if (form.manualApplicantContext.trim()) setShowExtraFacts(true);
+                setForm((current) => ({ ...current, resumeId: response.data.resume._id }));
+            }
             else setError('The resume was saved, but text extraction failed. Retry it in My Documents or add manual facts.');
         } catch (err) { fail(err, 'Could not upload resume.'); }
         finally { setBusy(false); }
@@ -147,6 +158,7 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
         finally { setBusy(false); }
     };
     const selectedResume = resumes.find((item) => item._id === form.resumeId);
+    const readyResumes = resumes.filter((item) => item.processingStatus === 'ready');
     const enoughContext = !!selectedResume && selectedResume.processingStatus === 'ready' ||
         form.manualApplicantContext.trim().length >= 150 && form.manualApplicantContext.trim().split(/\s+/).length >= 20;
     const next = () => {
@@ -163,25 +175,31 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
             {aiEnabled && credits && <p className="letter-credits" role="status">{credits.remaining} of {credits.allocated} credits available.</p>}
             {active && aiEnabled && !policyCurrent && <div className="letter-notice"><p>Google Gemini will process the current draft, any selected resume text, and your revision instructions. Review AI output for errors. On an unpaid tier, use fictional test data only. <Link to="/privacy" target="_blank">Privacy Policy</Link></p><label><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> I understand and consent to this AI writing policy</label><button type="button" disabled={!accepted || busy} onClick={acceptPolicy}>Save consent</button></div>}
             {saved.length > 0 && <div className="letter-saved"><h3>Saved letters</h3><div>{saved.map((item, index) => <button key={item._id} type="button" onClick={() => loadSaved(item._id)} aria-current={active?._id === item._id ? 'true' : undefined}>{item.title || `Letter ${saved.length - index}`}</button>)}</div></div>}
-            {active ? <div className="letter-editor"><label htmlFor="letter-content">Cover letter</label><textarea id="letter-content" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={15000} rows={17} />
-                <div className="letter-actions"><button type="button" onClick={save} disabled={!dirty || busy}>Save edits</button><button type="button" className="secondary" onClick={() => navigator.clipboard.writeText(draft).then(() => setMessage('Copied.')).catch(() => setError('Could not copy text.'))}>Copy</button>
-                    <button type="button" className="secondary" onClick={() => downloadCoverLetter(draft, form.companyName, form.jobTitle)}>Download .txt</button><button type="button" className="secondary" onClick={downloadPDF}>Download PDF</button>
-                    <button type="button" className="secondary" onClick={() => { if (!dirty || window.confirm('Discard unsaved edits?')) { setActive(null); setDraft(''); setStep(policyCurrent ? 2 : 1); } }}>New letter</button><button type="button" className="secondary" onClick={remove}>Delete</button></div>
-                {aiEnabled && <form className="letter-refine" onSubmit={regenerate}><h3>Regenerate or refine with AI</h3><div className="letter-two">
+            {active ? <div className="letter-editor"><div className="letter-editor-head"><label htmlFor="letter-content">Cover letter</label><div className="letter-editor-tools">
+                    <button type="button" className="letter-new" onClick={() => { if (!dirty || window.confirm('Discard unsaved edits?')) { setActive(null); setDraft(''); setStep(policyCurrent ? 2 : 1); } }}>New letter</button>
+                    <button type="button" className="letter-icon-button" aria-label="Copy cover letter" title="Copy cover letter" onClick={() => navigator.clipboard.writeText(draft).then(() => setMessage('Copied.')).catch(() => setError('Could not copy text.'))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg></button>
+                    <button type="button" className="letter-icon-button letter-delete-button" aria-label="Delete cover letter" title="Delete cover letter" disabled={busy} onClick={remove}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg></button>
+                </div></div><textarea id="letter-content" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={15000} rows={17} />
+                <div className="letter-actions letter-editor-actions"><button type="button" onClick={save} disabled={!dirty || busy}>Save edits</button><button type="button" className="secondary" onClick={downloadPDF}>Download PDF</button></div>
+                {aiEnabled && <form className="letter-refine" onSubmit={regenerate}><h3>Refine with AI</h3><div className="letter-two">
                     <label>Tone<select name="tone" value={form.tone} onChange={change}>{tones.map((tone) => <option key={tone} value={tone}>{tone[0].toUpperCase() + tone.slice(1)}</option>)}</select></label>
                     <label>Length<select name="length" value={form.length} onChange={change}><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label></div>
-                    <label>Revision instructions<textarea value={instructions} onChange={(event) => { setInstructions(event.target.value); regenerateKey.current = null; }} maxLength={2000} rows={3} placeholder="Leave blank to regenerate; or describe the change you want" /></label>
-                    <button disabled={busy || !credits || credits.remaining < credits.regenerationCost}>{busy ? 'Writing…' : 'Regenerate / refine'}</button></form>}
+                    <label>Revision instructions<textarea value={instructions} onChange={(event) => { setInstructions(event.target.value); regenerateKey.current = null; }} maxLength={2000} rows={3} placeholder="Describe what to change, or leave blank for a fresh take" /></label>
+                    <button disabled={busy || !credits || credits.remaining < credits.regenerationCost}>{busy ? 'Writing…' : 'Refine'}</button></form>}
             </div> : aiEnabled ? <div className="letter-form">
                 <p className="letter-step">Step {step} of 4 · {['AI writing policy', 'Job details', 'Applicant information', 'Writing preferences'][step - 1]}</p>
                 {step === 1 && <section><h3>AI writing policy</h3><p>Google Gemini processes the job and applicant information you choose to submit. AI drafts can contain errors or unsupported claims. Review and edit the letter before sending it. On an unpaid Gemini tier, do not submit real personal, sensitive, or confidential information; use fictional test data only. <Link to="/privacy" target="_blank">Privacy Policy</Link></p>
                     <label className="letter-consent"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> I understand and consent to this AI writing policy</label><div className="letter-actions"><button type="button" disabled={!accepted || busy} onClick={acceptPolicy}>Continue</button></div></section>}
                 {step === 2 && <section><h3>Job details</h3><p>These edits affect this letter only.</p><div className="letter-two"><label>Job title<input name="jobTitle" value={form.jobTitle} onChange={change} maxLength={150} required /></label><label>Company name<input name="companyName" value={form.companyName} onChange={change} maxLength={150} required /></label></div>
                     <label>Job description (recommended)<textarea name="jobDescription" value={form.jobDescription} onChange={change} maxLength={12000} rows={5} /></label>{!form.jobDescription.trim() && <p className="letter-warning">Without a job description, the draft may be less tailored.</p>}
-                    <div className="letter-two"><label>Hiring manager<input name="contactPerson" value={form.contactPerson} onChange={change} maxLength={150} /></label><label>Designation<input name="contactDesignation" value={form.contactDesignation} onChange={change} maxLength={150} /></label><label>Company address<input name="companyAddress" value={form.companyAddress} onChange={change} maxLength={500} /></label><label>Recipient email<input name="contactEmail" type="email" value={form.contactEmail} onChange={change} maxLength={254} /></label></div><div className="letter-actions"><button type="button" onClick={next}>Continue</button></div></section>}
-                {step === 3 && <section><h3>Applicant information</h3><p>Choose a ready resume. Its extracted text is reused for this draft, and still counts toward AI input tokens.</p><label>Resume<select name="resumeId" value={form.resumeId} onChange={change}><option value="">No resume — use manual facts</option>{resumes.map((item) => <option key={item._id} value={item._id} disabled={item.processingStatus !== 'ready'}>{item.name} · {item.processingStatus}{item.isDefault ? ' · default' : ''}</option>)}</select></label>
-                    <label>Upload a resume<input type="file" accept=".pdf,.docx" disabled={busy} onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} /></label><p><Link to="/app/documents">Manage resumes in My Documents</Link></p>
-                    <label>Additional professional facts<textarea name="manualApplicantContext" value={form.manualApplicantContext} onChange={change} maxLength={5000} rows={5} placeholder="Describe your actual experience, skills, projects, and achievements. If no resume is selected, write at least 150 characters and 20 words." /></label><div className="letter-actions"><button type="button" className="secondary" onClick={() => setStep(2)}>Back</button><button type="button" onClick={next}>Continue</button></div></section>}
+                    <div className="letter-two"><label>Hiring manager<input name="contactPerson" value={form.contactPerson} onChange={change} maxLength={150} /></label><label>Designation<input name="contactDesignation" value={form.contactDesignation} onChange={change} maxLength={150} /></label><label>Company address or location<input name="companyAddress" value={form.companyAddress} onChange={change} maxLength={500} /><span className="letter-field-note">{form.companyAddress && form.companyAddress === physicalLocation(application.location) ? 'From the tracked job. Edit it if you know the full address.' : 'Optional'}</span></label><label>Recipient email<input name="contactEmail" type="email" value={form.contactEmail} onChange={change} maxLength={254} /></label></div><div className="letter-actions"><button type="button" onClick={next}>Continue</button></div></section>}
+                {step === 3 && <section className="letter-applicant-step"><h3>Applicant information</h3><p>Choose a resume or provide your experience directly.</p>
+                    <label>Resume<select name="resumeId" value={form.resumeId} onChange={chooseResume}><option value="">No resume — use manual facts</option>{readyResumes.map((item) => <option key={item._id} value={item._id}>{item.name}{item.isDefault ? ' · default' : ''}</option>)}<option value="__upload__">Upload a new resume…</option></select></label>
+                    <input ref={resumeFileInput} className="letter-hidden-file" type="file" accept=".pdf,.docx" aria-label="Select resume file" disabled={busy} onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} />
+                    {selectedResume ? <p className="letter-resume-note">Using {selectedResume.name}. Its saved text will be used for this draft.</p> : <p className="letter-resume-note">Without a resume, add at least 150 characters and 20 words about your experience below.</p>}
+                    {(!selectedResume || showExtraFacts || !!form.manualApplicantContext.trim()) ? <label>Professional facts{selectedResume && <span className="letter-optional">Optional</span>}<textarea name="manualApplicantContext" value={form.manualApplicantContext} onChange={change} maxLength={5000} rows={selectedResume ? 3 : 5} placeholder="Relevant experience, skills, projects, and achievements" /></label>
+                        : <button type="button" className="letter-add-facts" onClick={() => setShowExtraFacts(true)}>+ Add optional details</button>}
+                    <div className="letter-actions"><button type="button" className="secondary" onClick={() => setStep(2)}>Back</button><button type="button" onClick={next}>Continue</button></div></section>}
                 {step === 4 && <section><h3>Writing preferences</h3><div className="letter-two"><label>Tone<select name="tone" value={form.tone} onChange={change}>{tones.map((tone) => <option key={tone} value={tone}>{tone[0].toUpperCase() + tone.slice(1)}</option>)}</select></label><label>Length<select name="length" value={form.length} onChange={change}><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label><label>Language<select name="language" value={form.language} onChange={change}><option value="en">English</option><option value="ne">Nepali</option><option value="hi">Hindi</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option></select></label></div>
                     <label>Additional writing instructions<textarea name="additionalContext" value={form.additionalContext} onChange={change} maxLength={2000} rows={3} /></label><div className="letter-actions"><button type="button" className="secondary" onClick={() => setStep(3)}>Back</button><button type="button" disabled={busy || !credits || credits.remaining < credits.generationCost} onClick={generate}>{busy ? 'Generating…' : 'Generate cover letter'}</button></div></section>}
             </div> : <p>No saved letters for this application yet.</p>}

@@ -9,6 +9,16 @@
 .letter-form input, .letter-form select, .letter-form textarea, .letter-editor textarea { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid #aeb9be; border-radius: 0; background: #fff; color: #242b31; font: inherit; font-weight: 400; line-height: 1.5; }
 .letter-form textarea, .letter-editor textarea { resize: vertical; }
 .letter-editor textarea { margin-top: 0.45rem; }
+.letter-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.letter-editor-head label { margin-top: 0; }
+.letter-editor-tools { display: flex; align-items: center; gap: .35rem; }
+.letter-editor-tools button { flex: none; }
+.letter-editor-tools .letter-new { padding: .4rem .55rem; border: 0; background: none; color: #205d66; font-size: .82rem; font-weight: 700; text-decoration: underline; }
+.letter-icon-button { display: inline-grid; place-items: center; width: 2.3rem; height: 2.3rem; padding: .4rem; border: 1px solid #aeb9be; background: #fff; color: #205d66; cursor: pointer; }
+.letter-icon-button svg { width: 1.1rem; height: 1.1rem; }
+.letter-delete-button { color: #8f3430; }
+.letter-icon-button:hover:not(:disabled) { background: #edf3f2; }
+.letter-delete-button:hover:not(:disabled) { background: #fff0ef; }
 .letter-form :is(input, select, textarea):focus-visible, .letter-editor textarea:focus-visible, .letter-workspace button:focus-visible { outline: 2px solid #205d66; outline-offset: 2px; }
 .letter-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
 .letter-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; padding-top: 1.2rem; }
@@ -16,6 +26,8 @@
 .letter-actions button.secondary { border-color: #aeb9be; background: #fff; color: #242b31; }
 .letter-actions button:hover:not(:disabled) { background: #16474f; color: #fff; }
 .letter-actions button.secondary:hover:not(:disabled) { background: #edf3f2; color: #205d66; }
+.letter-editor-actions { padding-top: .75rem; }
+.letter-editor-actions button { padding: .55rem .85rem; font-size: .85rem; }
 .letter-saved { padding: 1.2rem 0; border-bottom: 1px solid #cbd3d6; }
 .letter-saved div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .letter-saved button { padding: 0.5rem 0.7rem; border: 1px solid #aeb9be; border-radius: 0; background: #fff; color: #242b31; font-weight: 600; }
@@ -44,3 +56,10 @@
 .letter-consent { display: flex !important; grid-template-columns: none; align-items: start; gap: .6rem !important; }
 .letter-consent input { width: auto !important; margin-top: .2rem; }
 .letter-notice button { margin-top: .7rem; border: 1px solid #205d66; background: #205d66; color: white; font-weight: 700; }
+.letter-field-note { color: #59656c; font-size: .72rem; font-weight: 400; }
+.letter-applicant-step > p { max-width: 34rem; }
+.letter-resume-note { margin: .45rem 0 .8rem !important; color: #59656c !important; font-size: .78rem; }
+.letter-hidden-file { display: none; }
+.letter-add-facts { margin-top: .35rem; padding: .3rem 0; border: 0; background: none; color: #205d66; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.letter-optional { color: #59656c; font-size: .72rem; font-weight: 400; }
+@media (max-width: 620px) { .letter-editor-head { align-items: flex-start; } .letter-editor-tools { gap: .15rem; } .letter-editor-tools .letter-new { font-size: .75rem; } }
