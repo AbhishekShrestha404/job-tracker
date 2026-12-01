@@ -15,6 +15,7 @@ A full-stack Kanban board for tracking job applications: statuses, deadlines, an
 - Password recovery by email when SMTP is configured
 - HTTP-only session cookies and account settings for name, password, and account deletion
 - Profile menu with Google account photo (or initials for password accounts)
+- Career profile for contact details, experience, skills, education, projects, achievements, and professional links
 - Kanban board (Wishlist, Applied, Interview, Offer, Rejected) with drag-and-drop that persists
 - Add, edit, and delete applications with company, role, link, published date, deadline, structured salary, location, and notes
 - Deadline highlighting for overdue and due-soon applications
@@ -59,6 +60,12 @@ Create a **Web application** OAuth client in Google Cloud Console and add the cl
 ### Password recovery
 
 Set `SMTP_URL` and `MAIL_FROM` on the server, plus `CLIENT_URL` for reset links. `SMTP_URL` is a Nodemailer SMTP connection URL; encode special characters in usernames and passwords. Reset links expire after one hour and can be used once. Password changes and resets invalidate earlier sessions.
+
+### AI foundation
+
+The server uses the official `@google/genai` SDK. Set `AI_ENABLED=true`, `AI_PROVIDER=gemini`, and `GEMINI_API_KEY` in `server/.env` to enable the service. `AI_MODEL`, `AI_MAX_INPUT_TOKENS`, `AI_MAX_OUTPUT_TOKENS`, and `AI_REQUEST_TIMEOUT_MS` are configurable there; see `server/.env.example` for defaults. Keep the Gemini key on the server. Phase 1 does not expose an AI generation endpoint.
+
+Run `npm run db:init-ai` in `server` once against the target MongoDB database to create the career profile, cover letter, version, AI usage, and credit collections and indexes. This command adds missing structures without dropping existing indexes.
 
 ### Checks
 

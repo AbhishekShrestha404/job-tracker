@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function mockApi(page) {
-  const state = { signedIn: false, applications: [] };
+  const state = { signedIn: false, applications: [], careerProfile: {} };
   const user = { id: 'user-1', name: 'Test User', email: 'test@example.com', provider: 'password' };
   const reply = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 
@@ -30,6 +30,12 @@ async function mockApi(page) {
       return reply(route, 200, { message: 'Signed out' });
     }
     if (!state.signedIn) return reply(route, 401, { message: 'Not signed in' });
+    if (path === '/api/career-profile' && method === 'GET')
+      return reply(route, 200, { profile: { fullName: user.name, email: user.email, ...state.careerProfile } });
+    if (path === '/api/career-profile' && method === 'PATCH') {
+      Object.assign(state.careerProfile, body);
+      return reply(route, 200, { profile: { fullName: user.name, email: user.email, ...state.careerProfile } });
+    }
     if (path === '/api/auth/me' && method === 'PATCH') {
       user.name = body.name;
       return reply(route, 200, { user });
@@ -171,6 +177,29 @@ test('account settings update the profile and password', async ({ page }) => {
   await page.getByRole('button', { name: 'Account menu for Updated Name' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('career profile saves and clears optional information', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill('test@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await page.getByRole('link', { name: 'Career profile' }).click();
+  await expect(page.getByRole('heading', { name: 'Career profile' })).toBeVisible();
+  await expect(page.getByLabel('Full name')).toHaveValue('Test User');
+  await expect(page.getByLabel('Email')).toHaveValue('test@example.com');
+  await page.getByLabel('Professional summary').fill('Platform engineer');
+  await page.getByLabel('Portfolio URL').fill('https://example.com');
+  await page.getByRole('button', { name: 'Save career profile' }).click();
+  await expect(page.getByRole('status')).toContainText('Career profile saved.');
+  expect(state.careerProfile.professionalSummary).toBe('Platform engineer');
+  await page.reload();
+  await expect(page.getByLabel('Professional summary')).toHaveValue('Platform engineer');
+  await page.getByLabel('Professional summary').clear();
+  await page.getByRole('button', { name: 'Save career profile' }).click();
+  await expect(page.getByRole('status')).toContainText('Career profile saved.');
+  expect(state.careerProfile.professionalSummary).toBe('');
 });
 
 test('account deletion requires confirmation and signs the user out', async ({ page }) => {

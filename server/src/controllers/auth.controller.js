@@ -4,6 +4,12 @@ import { OAuth2Client } from 'google-auth-library';
 import nodemailer from 'nodemailer';
 import User from '../models/User.js';
 import Application from '../models/Application.js';
+import CareerProfile from '../models/CareerProfile.js';
+import CoverLetter from '../models/CoverLetter.js';
+import CoverLetterVersion from '../models/CoverLetterVersion.js';
+import AIUsageLog from '../models/AIUsageLog.js';
+import CreditBalance from '../models/CreditBalance.js';
+import CreditTransaction from '../models/CreditTransaction.js';
 import { clearSession, createSession } from '../auth/session.js';
 
 const googleClient = new OAuth2Client();
@@ -239,6 +245,13 @@ export async function deleteAccount(req, res, next) {
                 return res.status(401).json({ message: 'Current password is incorrect' });
         }
 
+        const letters = await CoverLetter.find({ user: user._id }).select('_id');
+        await CoverLetterVersion.deleteMany({ coverLetter: { $in: letters.map((letter) => letter._id) } });
+        await CoverLetter.deleteMany({ user: user._id });
+        await CareerProfile.deleteMany({ user: user._id });
+        await AIUsageLog.deleteMany({ user: user._id });
+        await CreditBalance.deleteMany({ user: user._id });
+        await CreditTransaction.deleteMany({ user: user._id });
         await Application.deleteMany({ user: user._id });
         await User.deleteOne({ _id: user._id });
         clearSession(res);

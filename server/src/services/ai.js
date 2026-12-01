@@ -1,0 +1,86 @@
+import { GoogleGenAI } from '@google/genai';
+
+export class AIServiceError extends Error {
+    constructor(code, message) {
+        super(message);
+        this.name = 'AIServiceError';
+        this.code = code;
+    }
+}
+
+function positiveInteger(value, fallback, name) {
+    const number = value === undefined || value === '' ? fallback : Number(value);
+    if (!Number.isSafeInteger(number) || number <= 0) throw new AIServiceError('CONFIGURATION', `${name} must be a positive integer`);
+    return number;
+}
+
+export function readAIConfig(env = process.env) {
+    const enabled = env.AI_ENABLED === 'true';
+    if (env.AI_ENABLED && !['true', 'false'].includes(env.AI_ENABLED))
+        throw new AIServiceError('CONFIGURATION', 'AI_ENABLED must be true or false');
+    const provider = env.AI_PROVIDER || 'gemini';
+    const model = env.AI_MODEL || 'gemini-2.5-flash';
+    const maxInputTokens = positiveInteger(env.AI_MAX_INPUT_TOKENS, 12000, 'AI_MAX_INPUT_TOKENS');
+    const maxOutputTokens = positiveInteger(env.AI_MAX_OUTPUT_TOKENS, 2048, 'AI_MAX_OUTPUT_TOKENS');
+    const timeoutMs = positiveInteger(env.AI_REQUEST_TIMEOUT_MS, 30000, 'AI_REQUEST_TIMEOUT_MS');
+    if (enabled && provider !== 'gemini') throw new AIServiceError('CONFIGURATION', 'Unsupported AI provider');
+    if (enabled && !env.GEMINI_API_KEY?.trim()) throw new AIServiceError('CONFIGURATION', 'GEMINI_API_KEY is required when AI is enabled');
+    return { enabled, provider, model, apiKey: env.GEMINI_API_KEY, maxInputTokens, maxOutputTokens, timeoutMs };
+}
+
+function providerError(error) {
+    if (error instanceof AIServiceError) return error;
+    if (error?.name === 'AbortError' || error?.name === 'TimeoutError' || /timeout/i.test(error?.message || ''))
+        return new AIServiceError('TIMEOUT', 'AI provider request timed out');
+    if ([401, 403].includes(error?.status)) return new AIServiceError('AUTHENTICATION', 'AI provider authentication failed');
+    if (error?.status === 429) return new AIServiceError('RATE_LIMIT', 'AI provider rate limit reached');
+    return new AIServiceError('PROVIDER_ERROR', 'AI provider request failed');
+}
+
+export class GeminiProvider {
+    constructor(config, client = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { timeout: config.timeoutMs } })) {
+        this.config = config;
+        this.client = client;
+    }
+
+    async generate(prompt) {
+        try {
+            const contents = prompt;
+            const count = await this.client.models.countTokens({ model: this.config.model, contents });
+            if (!Number.isSafeInteger(count.totalTokens))
+                throw new AIServiceError('PROVIDER_ERROR', 'AI provider did not return an input token count');
+            if (count.totalTokens > this.config.maxInputTokens)
+                throw new AIServiceError('INPUT_LIMIT', 'AI input exceeds the configured token limit');
+            const response = await this.client.models.generateContent({
+                model: this.config.model,
+                contents,
+                config: { maxOutputTokens: this.config.maxOutputTokens, automaticContinuation: false, httpOptions: { timeout: this.config.timeoutMs } },
+            });
+            const content = response.text?.trim();
+            if (!content) throw new AIServiceError('EMPTY_RESPONSE', 'AI provider returned no text');
+            const usage = response.usageMetadata;
+            return {
+                content,
+                usage: {
+                    inputTokens: usage?.promptTokenCount ?? count.totalTokens ?? null,
+                    outputTokens: usage?.candidatesTokenCount ?? null,
+                    totalTokens: usage?.totalTokenCount ?? null,
+                },
+            };
+        } catch (error) { throw providerError(error); }
+    }
+}
+
+export function createAIService(config = readAIConfig(), providers = {}) {
+    if (!config.enabled) return {
+        async generate() { throw new AIServiceError('DISABLED', 'AI features are disabled'); },
+    };
+    const provider = providers[config.provider] || (config.provider === 'gemini' ? new GeminiProvider(config) : null);
+    if (!provider) throw new AIServiceError('CONFIGURATION', 'Unsupported AI provider');
+    return {
+        async generate({ prompt }) {
+            if (typeof prompt !== 'string' || !prompt.trim()) throw new AIServiceError('INVALID_INPUT', 'AI prompt is required');
+            return provider.generate(prompt.trim());
+        },
+    };
+}

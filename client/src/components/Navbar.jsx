@@ -38,7 +38,7 @@ export default function Navbar() {
     return (
         <header className="navbar">
             <NavLink className="navbar-brand" to="/app" aria-label="JobTracker home"><img src="/logo.svg" alt="" /><span>JobTracker</span></NavLink>
-            <nav className="app-nav" aria-label="Application navigation"><NavLink to="/app" end>My applications</NavLink></nav>
+            <nav className="app-nav" aria-label="Application navigation"><NavLink to="/app" end>My applications</NavLink><NavLink to="/app/career-profile">Career profile</NavLink></nav>
             <div className="profile-menu" ref={profileRef}>
                 <button className="profile-trigger" type="button" aria-label={`Account menu for ${user?.name || 'user'}`} aria-expanded={open} aria-controls="account-menu" onClick={() => setOpen(!open)}>
                     <span className="profile-avatar" aria-hidden="true"><span>{initials}</span>{user?.avatarUrl && <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}</span>
