@@ -29,7 +29,9 @@ export default function Login() {
             await login(form.email.trim(), form.password);
             navigate('/app', { replace: true });
         } catch (err) {
-            setError(err.response?.data?.message || 'Could not log in. Please try again.');
+            setError(err.response?.data?.message || (err.request
+                ? 'Cannot reach the server. Check your connection and try again.'
+                : 'Could not log in. Please try again.'));
         } finally {
             setSubmitting(false);
         }

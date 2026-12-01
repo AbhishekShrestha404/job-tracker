@@ -13,8 +13,9 @@ import AIQuota from '../src/models/AIQuota.js';
 import CreditBalance from '../src/models/CreditBalance.js';
 import CreditTransaction from '../src/models/CreditTransaction.js';
 import { AIServiceError, GeminiProvider } from '../src/services/ai.js';
-import { buildCoverLetterPrompt, coverLetterSystemPrompt } from '../src/services/coverLetterPrompt.js';
+import { buildCoverLetterPrompt, buildRegenerationPrompt, coverLetterSystemPrompt } from '../src/services/coverLetterPrompt.js';
 import { creditPeriod, getCreditUsage, readUsageConfig, reserveAIRequest, failAIRequest, recoverAbandonedRequests, recordLateUsage } from '../src/services/aiCredits.js';
+import { aiAllowed } from '../src/middleware/aiAccess.js';
 
 const userId = '507f1f77bcf86cd799439031';
 const otherId = '507f1f77bcf86cd799439032';
@@ -33,6 +34,8 @@ test('prompt includes grounded data and defaults while omitting absent optional 
     assert.match(prompt, /"jobTitle":"Engineer"/);
     assert.match(prompt, /"language":"English"/);
     assert.doesNotMatch(prompt, /"phoneNumber"/);
+    assert.doesNotMatch(prompt, /a@example.com/);
+    assert.doesNotMatch(prompt, /A Test/);
     const detailed = buildCoverLetterPrompt({
         user: { name: 'A Test' }, profile: { skills: 'React' },
         application: { role: 'Engineer', company: 'Acme' },
@@ -42,9 +45,16 @@ test('prompt includes grounded data and defaults while omitting absent optional 
     assert.match(detailed, /"technicalSkills":"React"/);
     assert.match(detailed, /"language":"Nepali"/);
     assert.match(detailed, /"contactPerson":"Jane"/);
+    const revised = buildRegenerationPrompt({ user: { name: 'A Test', email: 'a@example.com' },
+        profile: { phoneNumber: '+977 9800000000' }, application: { role: 'Engineer', company: 'Acme' },
+        preferences: { tone: 'formal', language: 'en', length: 'short' },
+        currentContent: 'A Test. Email a@example.com; call +977 9800000000.', instructions: 'Shorter' });
+    assert.doesNotMatch(revised, /A Test|a@example.com|9800000000/);
 });
 
 test('calendar-month credit periods and configuration', () => {
+    assert.equal(aiAllowed({ _id: userId }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' }), false);
+    assert.equal(aiAllowed({ _id: userId }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key', AI_ALLOWED_USER_IDS: userId }), true);
     const december = creditPeriod(new Date('2026-12-31T23:59:59Z'));
     assert.equal(december.start.toISOString(), '2026-12-01T00:00:00.000Z');
     assert.equal(december.end.toISOString(), '2027-01-01T00:00:00.000Z');
@@ -223,13 +233,19 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     assert.equal(changedKey.status, 409);
     assert.equal((await changedKey.json()).code, 'IDEMPOTENCY_CONFLICT');
     assert.equal((await (await request(`/applications/${jobId}/cover-letters`)).json()).coverLetters.length, 1);
-    assert.equal((await request(`/cover-letters/${letterId}`, 'GET', null, otherId)).status, 403);
+    assert.equal((await request(`/cover-letters/${letterId}`, 'GET', null, otherId)).status, 404);
     process.env.AI_ALLOWED_USER_IDS = `${userId},${otherId}`;
     assert.equal((await request(`/applications/${jobId}/cover-letters`, 'GET', null, otherId)).status, 404);
     assert.equal((await request(`/cover-letters/${letterId}`, 'GET', null, otherId)).status, 404);
     assert.equal((await request(`/cover-letters/${letterId}`, 'PATCH', { content: 'Stolen', baseVersion: 1 }, otherId)).status, 404);
     process.env.AI_ALLOWED_USER_IDS = userId;
     assert.equal((await (await request(`/cover-letters/${letterId}`)).json()).coverLetter.content, letter.content);
+    process.env.AI_ENABLED = 'false';
+    assert.equal((await request(`/applications/${jobId}/cover-letters`)).status, 200);
+    assert.equal((await request(`/cover-letters/${letterId}`)).status, 200);
+    assert.equal((await request(`/cover-letters/${letterId}/versions`)).status, 200);
+    assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', {})).status, 403);
+    process.env.AI_ENABLED = 'true';
     const edited = await request(`/cover-letters/${letterId}`, 'PATCH', { content: 'Revised letter', baseVersion: 1 });
     assert.equal(edited.status, 200);
     assert.equal(letter.currentVersion, 2);

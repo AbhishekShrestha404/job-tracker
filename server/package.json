@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "db:init-ai": "node scripts/init-ai-foundation.js",
+    "ai:report": "node scripts/ai-report.js",
     "test": "node --test",
     "dev": "nodemon src/index.js",
     "start": "node src/index.js"

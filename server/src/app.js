@@ -10,10 +10,11 @@ import coverLetterRoutes from './routes/coverLetter.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
-const allowedOrigins = [process.env.CLIENT_URL || 'http://localhost:5173'];
+const allowedOrigins = [new URL(process.env.CLIENT_URL || 'http://localhost:5173').origin];
 
 if (process.env.NODE_ENV !== 'production') {
     allowedOrigins.push('http://localhost:5173');
+    allowedOrigins.push('http://127.0.0.1:5173');
 }
 
 app.set('trust proxy', 1); // needed so rate limiting sees real IPs behind Render's proxy

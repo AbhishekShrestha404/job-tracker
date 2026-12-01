@@ -89,7 +89,7 @@ export default function ApplicationDetails({ application, onClose, onEdit, onDel
                 </dl>
                 <div className="details-actions">
                     <button type="button" onClick={() => onEdit(application)}>Edit application</button>
-                    {canGenerateCoverLetter && <button type="button" onClick={() => onCoverLetter(application)}>Generate cover letter</button>}
+                    <button type="button" onClick={() => onCoverLetter(application)}>{canGenerateCoverLetter ? 'Generate cover letter' : 'Cover letters'}</button>
                     <button type="button" className="secondary" onClick={() => onDelete(application)}>Delete application</button>
                 </div>
             </section>

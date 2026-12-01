@@ -7,6 +7,7 @@ import CoverLetterVersion from '../models/CoverLetterVersion.js';
 import { AIServiceError, createAIService, readAIConfig } from '../services/ai.js';
 import { buildCoverLetterPrompt, buildRegenerationPrompt, coverLetterOptions, coverLetterSystemPrompt, regenerationSystemPrompt } from '../services/coverLetterPrompt.js';
 import { UsageError, completeAIRequest, failAIRequest, findIdempotentRequest, getCreditUsage, readUsageConfig, reserveAIRequest, recordLateUsage } from '../services/aiCredits.js';
+import { logAIEvent } from '../services/aiTelemetry.js';
 
 const detailLimits = {
     jobDescription: 12000, companyWebsite: 2048, companyAddress: 500,
@@ -110,12 +111,14 @@ async function runAI({ req, res, next, feature, application, letter, prompt, sys
         if (process.env.AI_ENABLED !== 'true') throw new UsageError('DISABLED', 'Cover letter generation is unavailable', 503);
         const result = await completeAIRequest(reservation, { content: content.trim(), usage, aiConfig, started,
             persist: (session) => persist(session, content.trim(), preferences, details) });
+        logAIEvent({ requestId: reservation.requestId, feature, status: 'success', durationMs: Date.now() - started, usage });
         return res.status(feature === 'generation' ? 201 : 200).json({ ...result, usage });
     } catch (error) {
         if (reservation) {
             try {
                 const released = await failAIRequest(reservation, { errorCode: error.code || 'FAILED', usage: error.usage || observedUsage, aiConfig, started });
                 if (!released) await recordLateUsage(reservation, error.usage || observedUsage);
+                if (released) logAIEvent({ requestId: reservation.requestId, feature, status: 'failed', durationMs: Date.now() - started, usage: error.usage || observedUsage, errorCode: error.code });
             }
             catch (releaseError) { return next(releaseError); }
         }

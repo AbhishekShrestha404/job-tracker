@@ -6,15 +6,15 @@ import { generateCoverLetter, regenerateCoverLetter, getAIUsage, listCoverLetter
 const router = Router();
 router.use(protect);
 router.get('/ai/access', (req, res) => res.json({ enabled: aiAllowed(req.user) }));
-router.get('/ai/usage', requireAIAccess, getAIUsage);
+router.get('/ai/usage', getAIUsage);
 router.post('/applications/:jobId/cover-letters/generate', requireAIAccess, generateCoverLetter);
-router.get('/applications/:jobId/cover-letters', requireAIAccess, listCoverLetters);
+router.get('/applications/:jobId/cover-letters', listCoverLetters);
 router.post('/cover-letters/:id/regenerate', requireAIAccess, regenerateCoverLetter);
-router.get('/cover-letters/:id/versions', requireAIAccess, listCoverLetterVersions);
-router.get('/cover-letters/:id/versions/:versionId', requireAIAccess, getCoverLetterVersion);
-router.post('/cover-letters/:id/versions/:versionId/restore', requireAIAccess, restoreCoverLetterVersion);
-router.get('/cover-letters/:id', requireAIAccess, getCoverLetter);
-router.patch('/cover-letters/:id', requireAIAccess, updateCoverLetter);
-router.delete('/cover-letters/:id', requireAIAccess, deleteCoverLetter);
+router.get('/cover-letters/:id/versions', listCoverLetterVersions);
+router.get('/cover-letters/:id/versions/:versionId', getCoverLetterVersion);
+router.post('/cover-letters/:id/versions/:versionId/restore', restoreCoverLetterVersion);
+router.get('/cover-letters/:id', getCoverLetter);
+router.patch('/cover-letters/:id', updateCoverLetter);
+router.delete('/cover-letters/:id', deleteCoverLetter);
 
 export default router;

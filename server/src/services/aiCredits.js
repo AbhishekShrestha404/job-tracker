@@ -6,6 +6,7 @@ import CreditTransaction from '../models/CreditTransaction.js';
 import AIRequest from '../models/AIRequest.js';
 import AIQuota from '../models/AIQuota.js';
 import AIUsageLog from '../models/AIUsageLog.js';
+import { logAIEvent } from './aiTelemetry.js';
 
 export class UsageError extends Error {
     constructor(code, message, status = 409) {
@@ -226,7 +227,8 @@ export async function recoverAbandonedRequests(config = readUsageConfig(), now =
     const cutoff = new Date(now.getTime() - config.reservationTimeoutMs);
     const abandoned = await AIRequest.find({ status: 'processing', reservationStartedAt: { $lte: cutoff } }).limit(50);
     for (const request of abandoned) {
-        await failAIRequest(request, { errorCode: 'ABANDONED' });
+        if (await failAIRequest(request, { errorCode: 'ABANDONED' }))
+            logAIEvent({ requestId: request.requestId, feature: request.feature, status: 'failed', durationMs: now - request.reservationStartedAt, errorCode: 'ABANDONED' });
     }
     return abandoned.length;
 }

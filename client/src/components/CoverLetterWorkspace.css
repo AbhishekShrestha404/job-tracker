@@ -36,3 +36,6 @@
 .letter-preview { margin-top: 1rem; padding: 1rem; background: #f1f3f3; }
 .letter-preview h4 { margin: 0 0 0.6rem; }
 .letter-preview textarea { display: block; resize: vertical; }
+.letter-notice { margin-top: 1rem; padding: 0.85rem; border: 1px solid #aeb9be; background: #f1f3f3; line-height: 1.5; }
+.letter-notice p { margin: 0 0 0.6rem; }
+.letter-notice label { display: flex; align-items: flex-start; gap: 0.55rem; font-weight: 700; }

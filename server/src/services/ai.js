@@ -19,7 +19,7 @@ export function readAIConfig(env = process.env) {
     if (env.AI_ENABLED && !['true', 'false'].includes(env.AI_ENABLED))
         throw new AIServiceError('CONFIGURATION', 'AI_ENABLED must be true or false');
     const provider = env.AI_PROVIDER || 'gemini';
-    const model = env.AI_MODEL || 'gemini-2.5-flash';
+    const model = env.AI_MODEL || 'gemini-3.5-flash-lite';
     const maxInputTokens = positiveInteger(env.AI_MAX_INPUT_TOKENS, 4000, 'AI_MAX_INPUT_TOKENS');
     const maxOutputTokens = positiveInteger(env.AI_MAX_OUTPUT_TOKENS, 1500, 'AI_MAX_OUTPUT_TOKENS');
     const timeoutMs = positiveInteger(env.AI_REQUEST_TIMEOUT_MS, 30000, 'AI_REQUEST_TIMEOUT_MS');

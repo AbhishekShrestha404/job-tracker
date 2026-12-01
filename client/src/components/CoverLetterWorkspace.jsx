@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
+import { downloadCoverLetter } from '../utils/coverLetterExport';
 import './CoverLetterWorkspace.css';
 
 const initialForm = {
@@ -14,8 +15,9 @@ const profileFields = [
     ['education', 'Education'], ['projects', 'Projects'], ['achievements', 'Achievements'],
 ];
 
-export default function CoverLetterWorkspace({ application, onClose }) {
+export default function CoverLetterWorkspace({ application, aiEnabled, onClose }) {
     const closeButton = useRef(null);
+    const dialog = useRef(null);
     const [form, setForm] = useState(initialForm);
     const [profile, setProfile] = useState(null);
     const [saved, setSaved] = useState([]);
@@ -33,18 +35,20 @@ export default function CoverLetterWorkspace({ application, onClose }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    const [noticeAccepted, setNoticeAccepted] = useState(false);
 
     useEffect(() => {
         closeButton.current?.focus();
-        Promise.all([api.get('/career-profile'), api.get(`/applications/${application._id}/cover-letters`), api.get('/ai/usage')])
-            .then(([profileResponse, lettersResponse, usageResponse]) => {
+        Promise.all([api.get('/career-profile'), api.get(`/applications/${application._id}/cover-letters`)])
+            .then(([profileResponse, lettersResponse]) => {
                 setProfile(profileResponse.data.profile);
                 setSaved(lettersResponse.data.coverLetters);
-                setCredits(usageResponse.data.credits);
             })
             .catch((err) => setError(err.response?.data?.message || 'Could not load cover letters. Try again.'))
             .finally(() => setLoading(false));
-    }, [application._id]);
+        api.get('/ai/usage').then(({ data }) => setCredits(data.credits))
+            .catch(() => { if (aiEnabled) setError('Could not load AI credits. Try reopening cover letters.'); });
+    }, [application._id, aiEnabled]);
 
     const dirty = active && draft !== active.content;
     const close = () => {
@@ -54,7 +58,14 @@ export default function CoverLetterWorkspace({ application, onClose }) {
     };
 
     useEffect(() => {
-        const onKeyDown = (event) => { if (event.key === 'Escape') close(); };
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') close();
+            if (event.key !== 'Tab' || !dialog.current) return;
+            const focusable = [...dialog.current.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')];
+            if (!focusable.length) return;
+            if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable.at(-1).focus(); }
+            else if (!event.shiftKey && document.activeElement === focusable.at(-1)) { event.preventDefault(); focusable[0].focus(); }
+        };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     });
@@ -77,7 +88,7 @@ export default function CoverLetterWorkspace({ application, onClose }) {
 
     const generate = async (event) => {
         event.preventDefault();
-        if (generating || !credits || credits.remaining < credits.generationCost) return;
+        if (!aiEnabled || !noticeAccepted || generating || !credits || credits.remaining < credits.generationCost) return;
         setGenerating(true);
         setError('');
         setMessage('');
@@ -115,7 +126,7 @@ export default function CoverLetterWorkspace({ application, onClose }) {
 
     const regenerate = async (event) => {
         event.preventDefault();
-        if (refining || !credits || credits.remaining < credits.regenerationCost) return;
+        if (!aiEnabled || !noticeAccepted || refining || !credits || credits.remaining < credits.regenerationCost) return;
         setRefining(true);
         setError('');
         setMessage('');
@@ -162,8 +173,15 @@ export default function CoverLetterWorkspace({ application, onClose }) {
     };
 
     const copy = async () => {
-        try { await navigator.clipboard.writeText(draft); setMessage('Cover letter copied.'); }
+        try { await navigator.clipboard.writeText(preview?.content || draft); setMessage('Cover letter copied.'); }
         catch { setError('Could not copy the letter. Select and copy the text instead.'); }
+    };
+
+    const download = () => {
+        try {
+            downloadCoverLetter(preview?.content || active.content, application.company, application.role);
+            setMessage(preview ? `Version ${preview.versionNumber} downloaded.` : 'Saved cover letter downloaded.');
+        } catch { setError('Could not download the letter. Try copying the text instead.'); }
     };
 
     const remove = async () => {
@@ -181,7 +199,7 @@ export default function CoverLetterWorkspace({ application, onClose }) {
     };
 
     return <div className="modal-backdrop" onMouseDown={close}>
-        <section className="modal letter-workspace" role="dialog" aria-modal="true" aria-labelledby="letter-title" onMouseDown={(event) => event.stopPropagation()}>
+        <section ref={dialog} className="modal letter-workspace" role="dialog" aria-modal="true" aria-labelledby="letter-title" onMouseDown={(event) => event.stopPropagation()}>
             <header className="letter-header">
                 <div><h2 id="letter-title">Cover letter for {application.role}</h2><p>{application.company}</p></div>
                 <button ref={closeButton} type="button" className="details-close" onClick={close} aria-label="Close cover letter">×</button>
@@ -189,7 +207,9 @@ export default function CoverLetterWorkspace({ application, onClose }) {
             {error && <p className="error" role="alert">{error}</p>}
             {message && <p className="board-notice" role="status">{message}</p>}
             {loading ? <p role="status">Loading cover letters…</p> : <>
+                {!aiEnabled && <p className="letter-credits" role="status">AI writing is unavailable. You can still read, edit, copy, download, and restore saved letters.</p>}
                 {credits && <p className="letter-credits" role="status">{credits.remaining} of {credits.allocated} credits available. Renews {new Date(credits.renewsAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}.</p>}
+                {aiEnabled && <div className="letter-notice"><p>Before using AI: Google Gemini processes the job details and career information you provide to write a draft. On an unpaid API tier, Google may use submissions and responses to improve its products, and human reviewers may see them. Do not include sensitive, confidential, or personal information. Review every draft for accuracy before sending it. <Link to="/privacy" target="_blank">Privacy Policy</Link></p><label><input type="checkbox" checked={noticeAccepted} onChange={(event) => setNoticeAccepted(event.target.checked)} /> I understand and want to use AI writing</label></div>}
                 {saved.length > 0 && <div className="letter-saved">
                     <h3>Saved letters</h3>
                     <div>{saved.map((letter, index) => <button type="button" key={letter._id} onClick={() => loadSaved(letter._id)} aria-current={active?._id === letter._id ? 'true' : undefined}>Letter {saved.length - index}</button>)}</div>
@@ -200,10 +220,11 @@ export default function CoverLetterWorkspace({ application, onClose }) {
                     <div className="letter-actions">
                         <button type="button" onClick={save} disabled={!dirty || saving || refining}>{saving ? 'Saving…' : 'Save edits'}</button>
                         <button type="button" className="secondary" onClick={copy}>Copy text</button>
+                        <button type="button" className="secondary" onClick={download}>Download .txt</button>
                         <button type="button" className="secondary" onClick={remove} disabled={refining}>Delete letter</button>
                         <button type="button" className="secondary" disabled={refining} onClick={() => { if (!dirty || window.confirm('Discard your unsaved cover letter edits?')) { setActive(null); setDraft(''); setVersions([]); setPreview(null); } }}>New letter</button>
                     </div>
-                    <form className="letter-refine" onSubmit={regenerate}>
+                    {aiEnabled && <form className="letter-refine" onSubmit={regenerate}>
                         <h3>Refine with AI</h3>
                         <div className="letter-two">
                             <label>Tone <select name="tone" value={form.tone} onChange={updateForm}><option value="formal">Formal</option><option value="informal">Informal</option><option value="confident">Confident</option><option value="enthusiastic">Enthusiastic</option><option value="fun">Fun</option></select></label>
@@ -211,9 +232,9 @@ export default function CoverLetterWorkspace({ application, onClose }) {
                             <label>Length <select name="length" value={form.length} onChange={updateForm}><option value="short">Short · 100–150 words</option><option value="medium">Medium · 200–300 words</option><option value="long">Long · 350–450 words</option></select></label>
                         </div>
                         <label>Revision instructions <textarea value={instructions} onChange={(event) => { setInstructions(event.target.value); regenerateKey.current = null; }} maxLength={2000} rows={3} placeholder="Make it shorter and more confident" /></label>
-                        <button type="submit" disabled={refining || !credits || credits.remaining < credits.regenerationCost}>{refining ? 'Regenerating…' : `Regenerate · ${credits?.regenerationCost ?? 1} credit${credits?.regenerationCost === 1 ? '' : 's'}`}</button>
+                        <button type="submit" disabled={refining || !noticeAccepted || !credits || credits.remaining < credits.regenerationCost}>{refining ? 'Regenerating…' : `Regenerate · ${credits?.regenerationCost ?? 1} credit${credits?.regenerationCost === 1 ? '' : 's'}`}</button>
                         {credits && credits.remaining < credits.regenerationCost && <p>Credits are exhausted. You can still edit and restore versions.</p>}
-                    </form>
+                    </form>}
                     <section className="letter-history"><h3>Version history</h3>
                         {versions.length === 0 ? <p>No versions available.</p> : <ul>{versions.map((version) => <li key={version._id}>
                             <button type="button" onClick={() => previewVersion(version._id)}>Version {version.versionNumber}</button>
@@ -221,7 +242,7 @@ export default function CoverLetterWorkspace({ application, onClose }) {
                         </li>)}</ul>}
                         {preview && <div className="letter-preview"><h4>Version {preview.versionNumber}</h4><textarea readOnly aria-label={`Preview version ${preview.versionNumber}`} value={preview.content} rows={10} /><button type="button" onClick={restoreVersion}>Restore as new revision</button></div>}
                     </section>
-                </div> : <form className="letter-form" onSubmit={generate}>
+                </div> : aiEnabled ? <form className="letter-form" onSubmit={generate}>
                     <section><h3>Job information</h3><p><strong>{application.role}</strong> at <strong>{application.company}</strong></p>
                         {application.jobUrl && <p>Posting: {application.jobUrl}</p>}
                         <label>Job description <textarea name="jobDescription" value={form.jobDescription} onChange={updateForm} maxLength={12000} rows={5} /></label>
@@ -243,9 +264,9 @@ export default function CoverLetterWorkspace({ application, onClose }) {
                         <label>Language <select name="language" value={form.language} onChange={updateForm}><option value="en">English</option><option value="ne">Nepali</option><option value="hi">Hindi</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option></select></label>
                         <label>Length <select name="length" value={form.length} onChange={updateForm}><option value="short">Short · 100–150 words</option><option value="medium">Medium · 200–300 words</option><option value="long">Long · 350–450 words</option></select></label>
                     </div><label>Additional context <textarea name="additionalContext" value={form.additionalContext} onChange={updateForm} maxLength={2000} rows={4} /></label></section>
-                    <div className="letter-actions"><button type="submit" disabled={generating || !credits || credits.remaining < credits.generationCost}>{generating ? 'Generating…' : `Generate cover letter · ${credits?.generationCost ?? 1} credit${credits?.generationCost === 1 ? '' : 's'}`}</button><button type="button" className="secondary" onClick={close}>Close</button></div>
+                    <div className="letter-actions"><button type="submit" disabled={generating || !noticeAccepted || !credits || credits.remaining < credits.generationCost}>{generating ? 'Generating…' : `Generate cover letter · ${credits?.generationCost ?? 1} credit${credits?.generationCost === 1 ? '' : 's'}`}</button><button type="button" className="secondary" onClick={close}>Close</button></div>
                     {credits && credits.remaining < credits.generationCost && <p>Credits are exhausted. Saved letters remain available to edit.</p>}
-                </form>}
+                </form> : <p>No saved letters for this application. AI writing is currently unavailable.</p>}
             </>}
         </section>
     </div>;

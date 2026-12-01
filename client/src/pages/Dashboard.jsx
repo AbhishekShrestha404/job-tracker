@@ -179,7 +179,7 @@ export default function Dashboard() {
                     onCoverLetter={(app) => { setSelected(null); setCoverLetterApplication(app); }}
                 />
             )}
-            {coverLetterApplication && <CoverLetterWorkspace application={coverLetterApplication} onClose={() => { setCoverLetterApplication(null); setSelected(coverLetterApplication); }} />}
+            {coverLetterApplication && <CoverLetterWorkspace application={coverLetterApplication} aiEnabled={aiEnabled} onClose={() => { setCoverLetterApplication(null); setSelected(coverLetterApplication); }} />}
         </>
     );
 }

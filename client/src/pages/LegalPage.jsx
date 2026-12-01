@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import './Landing.css';
 import './LegalPage.css';
 
-const updatedAt = '30 November 2026';
+const updatedAt = '1 December 2026';
 const contactEmail = 'abhishekpatrabansha@gmail.com';
 
 const privacySections = [
@@ -44,16 +44,18 @@ function PrivacyContent() {
         <ul>
           <li><strong>Account details:</strong> the name and email address you provide. For password accounts, the server stores a password hash rather than the password. For Google sign in, it stores your Google account identifier and profile photo URL.</li>
           <li><strong>Application records:</strong> roles, companies, job links, statuses, locations, deadlines, salary details, notes, and record timestamps that you save or that the app creates.</li>
+          <li><strong>Career and cover letter records:</strong> your optional career profile, generated and manually edited letters, earlier versions, and the job and writing preferences used to prepare them. The service also records AI request status, token counts, duration, and credit transactions.</li>
           <li><strong>Technical data:</strong> the API logs request method, path, response status, and timing. It uses IP addresses temporarily to limit repeated login and registration attempts. Hosting providers may also receive request metadata and keep infrastructure logs.</li>
         </ul>
       </section>
       <section id="privacy-use">
         <h2>How information is used</h2>
-        <p>We use account details to register and authenticate you. We use application records to display and update your personal board. Technical data helps run, troubleshoot, and protect the service.</p>
+        <p>We use account details to register and authenticate you. We use application and career records to display your board and prepare cover letter drafts when you choose AI writing. We use AI usage and credit records to enforce limits, troubleshoot failures, and prevent duplicate charges. Technical data helps run and protect the service.</p>
       </section>
       <section id="privacy-providers">
         <h2>Service providers and external sites</h2>
         <p>JobTracker stores account and application records in MongoDB Atlas and uses external providers to host the website and API. If you choose Google sign-in, Google handles that authentication. Password recovery emails are sent through an email provider. These providers process data needed to deliver the service, potentially outside Nepal. JobTracker does not submit your application records to employers or job boards. If you open a job posting link, you leave JobTracker and that site handles your visit under its own policies.</p>
+        <p>When you request AI writing, the server sends selected career details, job and company information, writing preferences, and, for a revision, the current draft and instructions to Google Gemini. It does not intentionally send your account email, phone number, authentication credentials, or professional links. Avoid entering sensitive or confidential information in the fields you submit. On Google's unpaid API tier, Google says it may use submitted content and responses to improve its products, and human reviewers may process them. Google controls its own processing and retention; deleting a letter here cannot erase copies already processed by Google. See <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer">Gemini API terms</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google's privacy policy</a>.</p>
       </section>
       <section id="privacy-session">
         <h2>Sign-in storage</h2>
@@ -61,11 +63,11 @@ function PrivacyContent() {
       </section>
       <section id="privacy-retention">
         <h2>Retention and deletion</h2>
-        <p>Account and application records have no automatic expiry. You can delete an individual application or delete your account and its saved applications in Account settings; this removes them from the primary database. Hosting logs and any provider backups may have separate retention periods.</p>
+        <p>Account, application, career, cover letter, version, and AI usage records have no automatic expiry. Deleting a letter removes its versions; deleting an application removes its letters and versions; deleting your account removes these records and associated credit and usage records from the primary database. Used credits are not restored when you delete content. Hosting logs, backups, and Google processing may have separate retention periods.</p>
       </section>
       <section id="privacy-choices">
         <h2>Your choices</h2>
-        <p>You can edit or delete individual applications, update your name, change your password if you have a password account, delete your account, and sign out. For access to or export of other account data, contact us by email. These requests currently require manual handling. Any rights available to you under applicable law remain unaffected.</p>
+        <p>You can edit or delete individual applications and cover letters, edit your career profile, download or copy saved cover letters, update your name, change your password if you have a password account, delete your account, and sign out. For access to or export of other account data, contact us by email. These requests currently require manual handling. Any rights available to you under applicable law remain unaffected.</p>
       </section>
       <section id="privacy-security">
         <h2>Security</h2>
@@ -84,7 +86,7 @@ function TermsContent() {
     <>
       <section id="terms-service">
         <h2>The service</h2>
-        <p>JobTracker is a personal job application tracker operated by Abhishek Patrabansha Shrestha, an independent developer based in Nepal. It helps you save and organize application details. It does not apply for jobs, contact employers, verify postings, or guarantee an interview or offer.</p>
+        <p>JobTracker is a personal job application tracker operated by Abhishek Patrabansha Shrestha, an independent developer based in Nepal. It helps you save and organize application details and, when available, draft cover letters with Google Gemini. It does not apply for jobs, contact employers, verify postings, or guarantee an interview or offer.</p>
       </section>
       <section id="terms-account">
         <h2>Your account</h2>
@@ -92,7 +94,7 @@ function TermsContent() {
       </section>
       <section id="terms-content">
         <h2>Your records</h2>
-        <p>You are responsible for the application details and notes you add. You keep any rights you have in that content and allow JobTracker to store and display it to provide the service. You can edit or delete individual application records in your workspace.</p>
+        <p>You are responsible for the information you add and for reviewing and editing any AI-generated letter before use. AI drafts may be inaccurate, incomplete, or unsuitable for a specific employer. Do not submit claims about qualifications or experience you cannot verify. You keep any rights you have in your content and allow JobTracker to store and display it to provide the service.</p>
       </section>
       <section id="terms-use">
         <h2>Acceptable use</h2>
@@ -104,7 +106,7 @@ function TermsContent() {
       </section>
       <section id="terms-availability">
         <h2>Availability and changes</h2>
-        <p>JobTracker may be unavailable during maintenance or service interruptions. Features may change as the app develops. Nothing in these terms limits rights that cannot be limited under applicable law.</p>
+        <p>JobTracker may be unavailable during maintenance or service interruptions. AI writing has monthly credits and request limits shown in the app; successful generation and regeneration consume credits, while manual edits, restoration, copying, and downloads do not. Credits have no cash value, and free AI availability is not guaranteed. The AI feature may be disabled while saved letters remain accessible. Nothing in these terms limits rights that cannot be limited under applicable law.</p>
       </section>
       <section id="terms-law">
         <h2>Governing law and jurisdiction</h2>
