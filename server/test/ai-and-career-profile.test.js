@@ -31,7 +31,8 @@ test('AI configuration, provider parsing, limits, timeout and mocked calls', asy
     assert.equal(generateArgs.config.automaticContinuation, false);
     await service.generate({ prompt: 'Draft a letter', systemInstruction: 'Be accurate' });
     assert.equal(generateArgs.config.systemInstruction, 'Be accurate');
-    assert.equal(countArgs.config.systemInstruction, 'Be accurate');
+    assert.equal(countArgs.contents, 'Be accurate\n\nDraft a letter');
+    assert.equal(countArgs.config, undefined);
     await assert.rejects(() => createAIService(readAIConfig({ AI_ENABLED: 'false' })).generate({ prompt: 'text' }), (err) => err.code === 'DISABLED');
     await assert.rejects(() => service.generate({ prompt: '' }), (err) => err.code === 'INVALID_INPUT');
     client.models.countTokens = async () => ({ totalTokens: 101 });

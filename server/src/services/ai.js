@@ -60,10 +60,12 @@ export class GeminiProvider {
         let stage = 'count_tokens';
         try {
             const contents = prompt;
-            const count = await this.client.models.countTokens({ model: this.config.model, contents, config: systemInstruction ? { systemInstruction } : undefined });
+            // Gemini Developer API countTokens rejects config.systemInstruction; count its text with the prompt instead.
+            const countContents = systemInstruction ? `${systemInstruction}\n\n${contents}` : contents;
+            const count = await this.client.models.countTokens({ model: this.config.model, contents: countContents });
             if (!Number.isSafeInteger(count.totalTokens))
                 throw new AIServiceError('PROVIDER_ERROR', 'AI provider did not return an input token count');
-            if (count.totalTokens > this.config.maxInputTokens)
+            if (count.totalTokens + (systemInstruction ? 16 : 0) > this.config.maxInputTokens)
                 throw new AIServiceError('INPUT_LIMIT', 'AI input exceeds the configured token limit');
             stage = 'generate_content';
             const response = await this.client.models.generateContent({
