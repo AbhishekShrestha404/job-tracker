@@ -71,8 +71,6 @@ export default function Landing() {
             <span /><span /><span />
           </button>
           <nav id="landing-navigation" className={`landing-links${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
-            <a href="#features" onClick={closeMenu}>Features</a>
-            <a href="#how-it-works" onClick={closeMenu}>How it works</a>
             <span className="landing-nav-spacer" />
             <Link to="/login" onClick={closeMenu}>Log in</Link>
             <Link className="landing-button landing-button-small" to="/register" onClick={closeMenu}>Get started</Link>
@@ -175,8 +173,6 @@ export default function Landing() {
         <div className="landing-shell landing-footer-inner">
           <div><Brand /><p>Your applications, all in one view.</p></div>
           <nav aria-label="Footer navigation">
-            <a href="#features">Features</a>
-            <a href="#how-it-works">How it works</a>
             <Link to="/privacy">Privacy Policy</Link>
             <Link to="/terms">Terms of Service</Link>
           </nav>
