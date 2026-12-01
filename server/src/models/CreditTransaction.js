@@ -5,6 +5,7 @@ const creditTransactionSchema = new mongoose.Schema({
     requestId: { type: String, required: true },
     transactionType: { type: String, required: true },
     creditAmount: { type: Number, required: true, min: 0 },
+    periodStart: { type: Date, required: true },
     createdAt: { type: Date, default: Date.now, immutable: true },
 });
 

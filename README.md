@@ -63,11 +63,13 @@ Set `SMTP_URL` and `MAIL_FROM` on the server, plus `CLIENT_URL` for reset links.
 
 ### AI foundation
 
-The server uses the official `@google/genai` SDK. Set `AI_ENABLED=true`, `AI_PROVIDER=gemini`, and `GEMINI_API_KEY` in the server environment to enable the service. Set `AI_ALLOWED_USER_IDS` to a comma-separated list of MongoDB user IDs for private access. An empty list exposes no cover letter routes. The generation route also has a shared limit of 20 requests per day while credit controls are pending. `AI_MODEL`, token limits, request timeout, and the additional-context length limit are configurable; see `server/.env.example`. Keep the Gemini key on the server.
+The server uses the official `@google/genai` SDK. Set `AI_ENABLED=true`, `AI_PROVIDER=gemini`, and `GEMINI_API_KEY` in the server environment to enable the service. By default, enabled AI is available to signed-in users; set `AI_ALLOWED_USER_IDS` to a comma-separated list of MongoDB user IDs for a limited rollout. `AI_ENABLED=false` immediately blocks new AI requests. Keep the Gemini key on the server and leave paid fallback disabled.
 
-Allowed users can open cover letters from an application's details, generate a draft, edit and save it, copy it, or delete it. Job title and company come from the saved application. A generation request creates a new letter and its initial version; manual saves create later versions without calling AI. Regeneration and credit deduction are not available yet.
+Each user receives 10 non-rolling credits per UTC calendar month. Generation and regeneration each cost one credit on success. The server reserves credits before calling the provider, uses an idempotency key to prevent duplicate charges, and releases failed or abandoned reservations. Per-user concurrency, per-user and global request rates, global token capacity, token limits, credit amounts, and recovery timeout are configurable in `server/.env.example`. Set global limits to fit the actual quota on your Gemini account before enabling AI. All AI request limits use MongoDB so multiple API instances share them.
 
-Run `npm run db:init-ai` in `server` once against the target MongoDB database to create the career profile, cover letter, version, AI usage, and credit collections and indexes. This command adds missing structures without dropping existing indexes.
+Users can open cover letters from an application's details, generate a draft, refine it with AI, preview or restore earlier versions, edit and save manually, copy it, or delete it. Job title and company come from the saved application. Manual saves and restores do not consume credits. The API requires an `Idempotency-Key` header for generation and regeneration; manual saves and restores require the current `baseVersion` to prevent overwriting newer work.
+
+Run `npm run db:init-ai` in `server` against the target MongoDB database to create the AI collections and indexes. The Phase 3 migration replaces the old single-user credit balance index with a user-and-month index. The script preserves all existing balance documents.
 
 ### Checks
 

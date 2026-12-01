@@ -20,25 +20,36 @@ export function readAIConfig(env = process.env) {
         throw new AIServiceError('CONFIGURATION', 'AI_ENABLED must be true or false');
     const provider = env.AI_PROVIDER || 'gemini';
     const model = env.AI_MODEL || 'gemini-2.5-flash';
-    const maxInputTokens = positiveInteger(env.AI_MAX_INPUT_TOKENS, 12000, 'AI_MAX_INPUT_TOKENS');
-    const maxOutputTokens = positiveInteger(env.AI_MAX_OUTPUT_TOKENS, 2048, 'AI_MAX_OUTPUT_TOKENS');
+    const maxInputTokens = positiveInteger(env.AI_MAX_INPUT_TOKENS, 4000, 'AI_MAX_INPUT_TOKENS');
+    const maxOutputTokens = positiveInteger(env.AI_MAX_OUTPUT_TOKENS, 1500, 'AI_MAX_OUTPUT_TOKENS');
     const timeoutMs = positiveInteger(env.AI_REQUEST_TIMEOUT_MS, 30000, 'AI_REQUEST_TIMEOUT_MS');
     if (enabled && provider !== 'gemini') throw new AIServiceError('CONFIGURATION', 'Unsupported AI provider');
     if (enabled && !env.GEMINI_API_KEY?.trim()) throw new AIServiceError('CONFIGURATION', 'GEMINI_API_KEY is required when AI is enabled');
+    if (env.AI_PAID_FALLBACK_ENABLED && env.AI_PAID_FALLBACK_ENABLED !== 'false')
+        throw new AIServiceError('CONFIGURATION', 'Paid AI fallback is not supported');
     return { enabled, provider, model, apiKey: env.GEMINI_API_KEY, maxInputTokens, maxOutputTokens, timeoutMs };
 }
 
 function providerError(error) {
     if (error instanceof AIServiceError) return error;
+    const metadata = error?.usageMetadata || error?.response?.usageMetadata;
+    const usage = metadata ? {
+        inputTokens: metadata.promptTokenCount ?? null,
+        outputTokens: metadata.candidatesTokenCount ?? null,
+        totalTokens: metadata.totalTokenCount ?? null,
+    } : undefined;
+    let mapped;
     if (error?.name === 'AbortError' || error?.name === 'TimeoutError' || /timeout/i.test(error?.message || ''))
-        return new AIServiceError('TIMEOUT', 'AI provider request timed out');
-    if ([401, 403].includes(error?.status)) return new AIServiceError('AUTHENTICATION', 'AI provider authentication failed');
-    if (error?.status === 429) return new AIServiceError('RATE_LIMIT', 'AI provider rate limit reached');
-    return new AIServiceError('PROVIDER_ERROR', 'AI provider request failed');
+        mapped = new AIServiceError('TIMEOUT', 'AI provider request timed out');
+    else if ([401, 403].includes(error?.status)) mapped = new AIServiceError('AUTHENTICATION', 'AI provider authentication failed');
+    else if (error?.status === 429) mapped = new AIServiceError('RATE_LIMIT', 'AI provider rate limit reached');
+    else mapped = new AIServiceError('PROVIDER_ERROR', 'AI provider request failed');
+    mapped.usage = usage;
+    return mapped;
 }
 
 export class GeminiProvider {
-    constructor(config, client = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { timeout: config.timeoutMs } })) {
+    constructor(config, client = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { timeout: config.timeoutMs, retryOptions: { attempts: 1 } } })) {
         this.config = config;
         this.client = client;
     }
@@ -54,7 +65,7 @@ export class GeminiProvider {
             const response = await this.client.models.generateContent({
                 model: this.config.model,
                 contents,
-                config: { maxOutputTokens: this.config.maxOutputTokens, automaticContinuation: false, httpOptions: { timeout: this.config.timeoutMs }, ...(systemInstruction ? { systemInstruction } : {}) },
+                config: { maxOutputTokens: this.config.maxOutputTokens, automaticContinuation: false, httpOptions: { timeout: this.config.timeoutMs, retryOptions: { attempts: 1 } }, ...(systemInstruction ? { systemInstruction } : {}) },
             });
             const content = response.text?.trim();
             if (!content) throw new AIServiceError('EMPTY_RESPONSE', 'AI provider returned no text');

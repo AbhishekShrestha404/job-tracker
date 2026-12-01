@@ -21,3 +21,18 @@
 .letter-saved button { padding: 0.5rem 0.7rem; border: 1px solid #aeb9be; border-radius: 0; background: #fff; color: #242b31; font-weight: 600; }
 .letter-saved button[aria-current='true'] { border-color: #205d66; background: #edf3f2; color: #205d66; }
 @media (max-width: 620px) { .letter-workspace { padding: 1.2rem; } .letter-two { grid-template-columns: 1fr; } }
+.letter-credits { margin: 1rem 0 0; padding: 0.7rem 0.9rem; border-left: 3px solid #205d66; background: #edf3f2; color: #205d66; font-size: 0.86rem; font-weight: 700; }
+.letter-refine, .letter-history { margin-top: 1.5rem; padding-top: 1.3rem; border-top: 1px solid #cbd3d6; }
+.letter-refine h3, .letter-history h3 { margin: 0 0 0.8rem; font-size: 1rem; }
+.letter-refine label { display: grid; gap: 0.4rem; margin-top: 0.7rem; font-size: 0.83rem; font-weight: 700; }
+.letter-refine select, .letter-refine textarea, .letter-preview textarea { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid #aeb9be; border-radius: 0; background: #fff; color: #242b31; font: inherit; font-weight: 400; }
+.letter-refine textarea { resize: vertical; }
+.letter-refine > button, .letter-preview button { justify-self: start; margin-top: 0.8rem; border: 1px solid #205d66; border-radius: 0; background: #205d66; color: #fff; font-weight: 700; }
+.letter-refine p { margin: 0; color: #59656c; font-size: 0.82rem; }
+.letter-history ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.letter-history li { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; border-bottom: 1px solid #e3e8e9; }
+.letter-history li button { padding: 0; border: 0; background: none; color: #205d66; font-weight: 700; text-decoration: underline; }
+.letter-history li span { color: #59656c; font-size: 0.78rem; }
+.letter-preview { margin-top: 1rem; padding: 1rem; background: #f1f3f3; }
+.letter-preview h4 { margin: 0 0 0.6rem; }
+.letter-preview textarea { display: block; resize: vertical; }

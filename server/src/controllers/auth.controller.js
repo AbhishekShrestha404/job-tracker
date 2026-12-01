@@ -10,6 +10,7 @@ import CoverLetterVersion from '../models/CoverLetterVersion.js';
 import AIUsageLog from '../models/AIUsageLog.js';
 import CreditBalance from '../models/CreditBalance.js';
 import CreditTransaction from '../models/CreditTransaction.js';
+import AIRequest from '../models/AIRequest.js';
 import { clearSession, createSession } from '../auth/session.js';
 
 const googleClient = new OAuth2Client();
@@ -252,6 +253,7 @@ export async function deleteAccount(req, res, next) {
         await AIUsageLog.deleteMany({ user: user._id });
         await CreditBalance.deleteMany({ user: user._id });
         await CreditTransaction.deleteMany({ user: user._id });
+        await AIRequest.deleteMany({ user: user._id });
         await Application.deleteMany({ user: user._id });
         await User.deleteOne({ _id: user._id });
         clearSession(res);

@@ -10,6 +10,7 @@ const coverLetterVersionSchema = new mongoose.Schema({
     additionalContext: { type: String, trim: true },
     revisionInstructions: { type: String, trim: true },
     creationType: { type: String, enum: ['generated', 'manually edited'], required: true },
+    restoredFromVersion: { type: Number, min: 1 },
     createdAt: { type: Date, default: Date.now, immutable: true },
 });
 

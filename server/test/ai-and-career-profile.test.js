@@ -27,7 +27,7 @@ test('AI configuration, provider parsing, limits, timeout and mocked calls', asy
     });
     assert.equal(generateArgs.model, 'test-model');
     assert.equal(generateArgs.config.httpOptions.timeout, 50);
-    assert.equal(generateArgs.config.maxOutputTokens, 2048);
+    assert.equal(generateArgs.config.maxOutputTokens, 1500);
     assert.equal(generateArgs.config.automaticContinuation, false);
     await service.generate({ prompt: 'Draft a letter', systemInstruction: 'Be accurate' });
     assert.equal(generateArgs.config.systemInstruction, 'Be accurate');
@@ -46,6 +46,10 @@ test('AI configuration, provider parsing, limits, timeout and mocked calls', asy
     client.models.countTokens = async () => ({ totalTokens: 12 });
     client.models.generateContent = async () => { const err = new Error('request timed out'); err.name = 'TimeoutError'; throw err; };
     await assert.rejects(() => service.generate({ prompt: 'text' }), (err) => err.code === 'TIMEOUT' && !err.message.includes('test-key'));
+    client.models.generateContent = async () => { const err = new Error('private details'); err.status = 429;
+        err.usageMetadata = { promptTokenCount: 12, totalTokenCount: 12 }; throw err; };
+    await assert.rejects(() => service.generate({ prompt: 'text' }), (err) => err.code === 'RATE_LIMIT' &&
+        err.usage.totalTokens === 12 && !err.message.includes('private'));
     assert.ok(AIServiceError);
 });
 

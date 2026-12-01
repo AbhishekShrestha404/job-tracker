@@ -11,6 +11,7 @@ const aiUsageLogSchema = new mongoose.Schema({
     totalTokens: { type: Number, min: 0 },
     requestStatus: { type: String, required: true },
     requestDurationMs: { type: Number, required: true, min: 0 },
+    estimatedCost: { type: Number, min: 0 },
     createdAt: { type: Date, default: Date.now, immutable: true },
 });
 

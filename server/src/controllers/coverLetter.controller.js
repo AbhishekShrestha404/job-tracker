@@ -1,12 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import Application from '../models/Application.js';
 import CareerProfile from '../models/CareerProfile.js';
 import CoverLetter from '../models/CoverLetter.js';
 import CoverLetterVersion from '../models/CoverLetterVersion.js';
-import AIUsageLog from '../models/AIUsageLog.js';
 import { AIServiceError, createAIService, readAIConfig } from '../services/ai.js';
-import { buildCoverLetterPrompt, coverLetterOptions, coverLetterSystemPrompt } from '../services/coverLetterPrompt.js';
+import { buildCoverLetterPrompt, buildRegenerationPrompt, coverLetterOptions, coverLetterSystemPrompt, regenerationSystemPrompt } from '../services/coverLetterPrompt.js';
+import { UsageError, completeAIRequest, failAIRequest, findIdempotentRequest, getCreditUsage, readUsageConfig, reserveAIRequest, recordLateUsage } from '../services/aiCredits.js';
 
 const detailLimits = {
     jobDescription: 12000, companyWebsite: 2048, companyAddress: 500,
@@ -51,6 +51,10 @@ function parseRequest(body) {
 }
 
 function sendAIError(res, error) {
+    if (error instanceof UsageError) {
+        res.status(error.status).json({ message: error.message, code: error.code });
+        return true;
+    }
     if (!(error instanceof AIServiceError)) return false;
     const errors = {
         DISABLED: [503, 'Cover letter generation is unavailable'],
@@ -67,22 +71,62 @@ function sendAIError(res, error) {
     return true;
 }
 
-async function recordUsage({ userId, requestId, config, usage, status, started }) {
+function requestKey(req) {
+    const key = req.get('Idempotency-Key');
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(key))
+        throw new InputError('A valid Idempotency-Key header is required');
+    return key;
+}
+
+function payloadHash(feature, resourceId, data) {
+    return createHash('sha256').update(JSON.stringify({ feature, resourceId: String(resourceId), data })).digest('hex');
+}
+
+function resultResponse(request) {
+    return { coverLetterId: request.coverLetter, version: request.resultVersion,
+        content: request.resultContent, usage: request.resultUsage || null };
+}
+
+async function runAI({ req, res, next, feature, application, letter, prompt, systemInstruction, preferences, details, baseVersion, hashData, persist }) {
+    const started = Date.now();
+    let reservation;
+    let aiConfig;
+    let observedUsage;
     try {
-        await AIUsageLog.create({
-            user: userId, requestId, feature: 'cover_letter', provider: config.provider, model: config.model,
-            inputTokens: usage?.inputTokens ?? undefined,
-            outputTokens: usage?.outputTokens ?? undefined,
-            totalTokens: usage?.totalTokens ?? undefined,
-            requestStatus: status, requestDurationMs: Date.now() - started,
-        });
-    } catch { /* Logging must not discard a saved letter or expose private input. */ }
+        aiConfig = readAIConfig();
+        const usageConfig = readUsageConfig();
+        if (usageConfig.reservationTimeoutMs <= 2 * aiConfig.timeoutMs)
+            throw new UsageError('CONFIGURATION', 'AI reservation timeout is too short', 503);
+        const key = requestKey(req);
+        const hash = payloadHash(feature, letter?._id || application._id, hashData);
+        const reserved = await reserveAIRequest({ userId: req.user._id, key, payloadHash: hash, feature,
+            applicationId: application._id, coverLetterId: letter?._id, baseVersion, aiConfig, usageConfig });
+        if (reserved.existing) return res.json(resultResponse(reserved.existing));
+        reservation = reserved.request;
+        const { content, usage } = await createAIService(aiConfig).generate({ prompt, systemInstruction });
+        observedUsage = usage;
+        if (typeof content !== 'string' || !content.trim() || content.length > 15000)
+            throw new AIServiceError('EMPTY_RESPONSE', 'Invalid AI response');
+        if (process.env.AI_ENABLED !== 'true') throw new UsageError('DISABLED', 'Cover letter generation is unavailable', 503);
+        const result = await completeAIRequest(reservation, { content: content.trim(), usage, aiConfig, started,
+            persist: (session) => persist(session, content.trim(), preferences, details) });
+        return res.status(feature === 'generation' ? 201 : 200).json({ ...result, usage });
+    } catch (error) {
+        if (reservation) {
+            try {
+                const released = await failAIRequest(reservation, { errorCode: error.code || 'FAILED', usage: error.usage || observedUsage, aiConfig, started });
+                if (!released) await recordLateUsage(reservation, error.usage || observedUsage);
+            }
+            catch (releaseError) { return next(releaseError); }
+        }
+        if (error instanceof InputError)
+            return res.status(400).json({ message: error.message });
+        if (sendAIError(res, error)) return;
+        next(error);
+    }
 }
 
 export async function generateCoverLetter(req, res, next) {
-    const started = Date.now();
-    const requestId = randomUUID();
-    let config;
     try {
         if (!mongoose.isValidObjectId(req.params.jobId)) return res.status(400).json({ message: 'Invalid application ID' });
         const application = await Application.findOne({ _id: req.params.jobId, user: req.user._id });
@@ -91,37 +135,75 @@ export async function generateCoverLetter(req, res, next) {
             return res.status(400).json({ message: 'Add a job title and company name to the application first' });
         const { details, preferences } = parseRequest(req.body);
         const profile = await CareerProfile.findOne({ user: req.user._id });
-        config = readAIConfig();
         const prompt = buildCoverLetterPrompt({ user: req.user, profile, application, details, preferences });
-        const { content, usage } = await createAIService(config).generate({ prompt, systemInstruction: coverLetterSystemPrompt });
-        if (typeof content !== 'string' || !content.trim() || content.length > 15000)
-            throw new AIServiceError('EMPTY_RESPONSE', 'Invalid AI response');
-
-        const session = await mongoose.startSession();
-        let letter;
-        try {
-            await session.withTransaction(async () => {
-                [letter] = await CoverLetter.create([{ user: req.user._id, application: application._id, content: content.trim(), currentVersion: 1 }], { session });
-                await CoverLetterVersion.create([{ coverLetter: letter._id, versionNumber: 1, content: content.trim(),
+        return runAI({ req, res, next, feature: 'generation', application, prompt,
+            systemInstruction: coverLetterSystemPrompt, preferences, details, hashData: { details, preferences },
+            persist: async (session, content) => {
+                const [letter] = await CoverLetter.create([{ user: req.user._id, application: application._id,
+                    content, currentVersion: 1, sourceDetails: details }], { session });
+                await CoverLetterVersion.create([{ coverLetter: letter._id, versionNumber: 1, content,
                     tone: preferences.tone, language: preferences.language, length: preferences.length,
                     additionalContext: preferences.additionalContext, creationType: 'generated' }], { session });
-                await AIUsageLog.create([{
-                    user: req.user._id, requestId, feature: 'cover_letter', provider: config.provider, model: config.model,
-                    inputTokens: usage?.inputTokens ?? undefined,
-                    outputTokens: usage?.outputTokens ?? undefined,
-                    totalTokens: usage?.totalTokens ?? undefined,
-                    requestStatus: 'success', requestDurationMs: Date.now() - started,
-                }], { session });
-            });
-        } finally { await session.endSession(); }
-        return res.status(201).json({ coverLetterId: letter._id, version: 1, content: letter.content, usage });
+                return { coverLetterId: letter._id, version: 1, content };
+            } });
     } catch (error) {
-        if (config) await recordUsage({ userId: req.user._id, requestId, config, status: 'failed', started });
-        if (error instanceof InputError)
-            return res.status(400).json({ message: error.message });
+        if (error instanceof InputError) return res.status(400).json({ message: error.message });
         if (sendAIError(res, error)) return;
         next(error);
     }
+}
+
+export async function regenerateCoverLetter(req, res, next) {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid cover letter ID' });
+        const letter = await CoverLetter.findOne({ _id: req.params.id, user: req.user._id });
+        if (!letter) return res.status(404).json({ message: 'Cover letter not found' });
+        const application = await Application.findOne({ _id: letter.application, user: req.user._id });
+        if (!application) return res.status(404).json({ message: 'Application not found' });
+        const body = req.body;
+        if (!body || Object.keys(body).some((key) => !['instructions', 'tone', 'language', 'length', 'currentContent', 'baseVersion'].includes(key)))
+            throw new InputError('Invalid regeneration request');
+        const { preferences } = parseRequest({ tone: body.tone, language: body.language, length: body.length });
+        if (!Number.isSafeInteger(body.baseVersion) || body.baseVersion < 1) throw new InputError('baseVersion is required');
+        if (typeof body.currentContent !== 'string' || !body.currentContent.trim() || body.currentContent.length > 15000)
+            throw new InputError('Current content must be between 1 and 15,000 characters');
+        if (body.instructions !== undefined && typeof body.instructions !== 'string') throw new InputError('Revision instructions must be text');
+        const instructions = (body.instructions || '').trim();
+        if (instructions.length > Number(process.env.AI_MAX_ADDITIONAL_CONTEXT_CHARS || 2000))
+            throw new InputError('Revision instructions are too long');
+        const hashData = { baseVersion: body.baseVersion, currentContent: body.currentContent.trim(), instructions, preferences };
+        const duplicate = await findIdempotentRequest(req.user._id, requestKey(req), payloadHash('regeneration', letter._id, hashData));
+        if (duplicate) return res.json(resultResponse(duplicate));
+        if (body.baseVersion !== letter.currentVersion) throw new UsageError('STALE_VERSION', 'This cover letter has a newer version. Reload it before refining');
+        const profile = await CareerProfile.findOne({ user: req.user._id });
+        const details = letter.sourceDetails || {};
+        const prompt = buildRegenerationPrompt({ user: req.user, profile, application, details,
+            preferences, currentContent: body.currentContent.trim(), instructions });
+        return runAI({ req, res, next, feature: 'regeneration', application, letter, baseVersion: body.baseVersion,
+            prompt, systemInstruction: regenerationSystemPrompt, preferences, details,
+            hashData,
+            persist: async (session, content) => {
+                const current = await CoverLetter.findOne({ _id: letter._id, user: req.user._id, currentVersion: body.baseVersion }).session(session);
+                if (!current) throw new UsageError('STALE_VERSION', 'This cover letter has a newer version. Reload it before refining');
+                const version = body.baseVersion + 1;
+                await CoverLetterVersion.create([{ coverLetter: current._id, versionNumber: version, content,
+                    tone: preferences.tone, language: preferences.language, length: preferences.length,
+                    revisionInstructions: instructions, creationType: 'generated' }], { session });
+                current.content = content;
+                current.currentVersion = version;
+                await current.save({ session });
+                return { coverLetterId: current._id, version, content };
+            } });
+    } catch (error) {
+        if (error instanceof InputError) return res.status(400).json({ message: error.message });
+        if (sendAIError(res, error)) return;
+        next(error);
+    }
+}
+
+export async function getAIUsage(req, res, next) {
+    try { res.json({ credits: await getCreditUsage(req.user._id) }); }
+    catch (error) { if (!sendAIError(res, error)) next(error); }
 }
 
 export async function listCoverLetters(req, res, next) {
@@ -145,14 +227,18 @@ export async function getCoverLetter(req, res, next) {
 
 export async function updateCoverLetter(req, res, next) {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid cover letter ID' });
-    if (!req.body || Object.keys(req.body).some((key) => key !== 'content') || typeof req.body.content !== 'string' || !req.body.content.trim() || req.body.content.length > 15000)
-        return res.status(400).json({ message: 'Cover letter content must be between 1 and 15,000 characters' });
+    if (!req.body || Object.keys(req.body).some((key) => !['content', 'baseVersion'].includes(key)) ||
+        typeof req.body.content !== 'string' || !req.body.content.trim() || req.body.content.length > 15000 ||
+        !Number.isSafeInteger(req.body.baseVersion) || req.body.baseVersion < 1)
+        return res.status(400).json({ message: 'Cover letter content and baseVersion are required' });
     const session = await mongoose.startSession();
     try {
         let letter;
         await session.withTransaction(async () => {
             letter = await CoverLetter.findOne({ _id: req.params.id, user: req.user._id }).session(session);
             if (!letter) return;
+            if (letter.currentVersion !== req.body.baseVersion)
+                throw new UsageError('STALE_VERSION', 'This cover letter has a newer version. Reload it before saving');
             const nextVersion = letter.currentVersion + 1;
             await CoverLetterVersion.create([{ coverLetter: letter._id, versionNumber: nextVersion,
                 content: req.body.content.trim(), creationType: 'manually edited' }], { session });
@@ -162,7 +248,61 @@ export async function updateCoverLetter(req, res, next) {
         });
         if (!letter) return res.status(404).json({ message: 'Cover letter not found' });
         res.json({ coverLetter: letter });
+    } catch (error) { if (!sendAIError(res, error)) next(error); }
+    finally { await session.endSession(); }
+}
+
+export async function listCoverLetterVersions(req, res, next) {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid cover letter ID' });
+        const letter = await CoverLetter.findOne({ _id: req.params.id, user: req.user._id });
+        if (!letter) return res.status(404).json({ message: 'Cover letter not found' });
+        const versions = await CoverLetterVersion.find({ coverLetter: letter._id }).sort({ versionNumber: -1 })
+            .select('versionNumber creationType createdAt restoredFromVersion');
+        res.json({ versions });
     } catch (error) { next(error); }
+}
+
+export async function getCoverLetterVersion(req, res, next) {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.versionId))
+            return res.status(400).json({ message: 'Invalid cover letter or version ID' });
+        const letter = await CoverLetter.findOne({ _id: req.params.id, user: req.user._id });
+        if (!letter) return res.status(404).json({ message: 'Cover letter not found' });
+        const version = await CoverLetterVersion.findOne({ _id: req.params.versionId, coverLetter: letter._id });
+        if (!version) return res.status(404).json({ message: 'Version not found' });
+        res.json({ version });
+    } catch (error) { next(error); }
+}
+
+export async function restoreCoverLetterVersion(req, res, next) {
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.versionId))
+        return res.status(400).json({ message: 'Invalid cover letter or version ID' });
+    if (!req.body || Object.keys(req.body).some((key) => key !== 'baseVersion') ||
+        !Number.isSafeInteger(req.body.baseVersion) || req.body.baseVersion < 1)
+        return res.status(400).json({ message: 'baseVersion is required' });
+    const session = await mongoose.startSession();
+    try {
+        let letter;
+        let version;
+        await session.withTransaction(async () => {
+            letter = await CoverLetter.findOne({ _id: req.params.id, user: req.user._id }).session(session);
+            if (!letter) return;
+            if (letter.currentVersion !== req.body.baseVersion)
+                throw new UsageError('STALE_VERSION', 'This cover letter has a newer version. Reload it before restoring');
+            version = await CoverLetterVersion.findOne({ _id: req.params.versionId, coverLetter: letter._id }).session(session);
+            if (!version) return;
+            const nextVersion = letter.currentVersion + 1;
+            await CoverLetterVersion.create([{ coverLetter: letter._id, versionNumber: nextVersion,
+                content: version.content, creationType: 'manually edited', restoredFromVersion: version.versionNumber }], { session });
+            letter.content = version.content;
+            letter.currentVersion = nextVersion;
+            await letter.save({ session });
+        });
+        if (!letter) return res.status(404).json({ message: 'Cover letter not found' });
+        if (!version) return res.status(404).json({ message: 'Version not found' });
+        res.json({ coverLetter: letter });
+    } catch (error) { if (!sendAIError(res, error)) next(error); }
     finally { await session.endSession(); }
 }
 
