@@ -5,6 +5,18 @@ import User from '../src/models/User.js';
 import CareerProfile from '../src/models/CareerProfile.js';
 import { AIServiceError, GeminiProvider, createAIService, readAIConfig } from '../src/services/ai.js';
 import { logAIEvent } from '../src/services/aiTelemetry.js';
+import { probeAIProvider, safeProbeFailure } from '../src/services/aiProbe.js';
+
+test('synthetic provider probe keeps keys out of diagnostics', async () => {
+    const key = 'AQ.secret-test-key';
+    const error = new Error(JSON.stringify({ error: { message: `API key ${key} was rejected` } }));
+    error.name = 'ApiError'; error.status = 400;
+    const diagnostic = safeProbeFailure(error, key);
+    assert.equal(diagnostic.providerStatus, 400);
+    assert.match(diagnostic.providerMessage, /API key \[redacted\] was rejected/);
+    assert.doesNotMatch(JSON.stringify(diagnostic), /AQ\.secret/);
+    await probeAIProvider({ AI_ENABLED: 'false' }, () => { throw new Error('Probe should be skipped'); });
+});
 
 test('AI configuration, provider parsing, limits, timeout and mocked calls', async () => {
     assert.equal(readAIConfig({ AI_ENABLED: 'false' }).enabled, false);
