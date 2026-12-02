@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://track-my-job-2026.vercel.app/sitemap.xml

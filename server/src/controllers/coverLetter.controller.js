@@ -265,8 +265,12 @@ export async function listCoverLetters(req, res, next) {
 
 export async function listAllCoverLetters(req, res, next) {
     try {
-        const letters = await CoverLetter.find({ user: req.user._id }).sort({ updatedAt: -1 })
-            .populate('application', 'role company');
+        // The documents list only renders metadata; full text is fetched when opened.
+        const letters = await CoverLetter.find({ user: req.user._id })
+            .select('application title updatedAt currentVersion')
+            .sort({ updatedAt: -1 })
+            .populate('application', 'role company')
+            .lean();
         res.json({ coverLetters: letters });
     } catch (error) { next(error); }
 }

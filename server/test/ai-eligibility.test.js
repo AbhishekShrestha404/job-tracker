@@ -12,12 +12,16 @@ test('email normalization, disposable domains, and AI eligibility', () => {
     assert.equal(canonicalEmail(' A.Lice+work@GoogleMail.com '), 'alice@gmail.com');
     assert.equal(disposableEmail('person@mailinator.com'), true);
     assert.equal(disposableEmail('person@gmail.com'), false);
-    const env = { AI_ENABLED: 'true', GEMINI_API_KEY: 'test', AI_ALLOWED_USER_IDS: 'u1' };
+    const env = { AI_ENABLED: 'true', GEMINI_API_KEY: 'test' };
     const user = { _id: 'u1', email: 'person@gmail.com', emailVerifiedAt: new Date() };
     assert.equal(aiAllowed(user, env), true);
+    assert.equal(aiAllowed({ ...user, _id: 'new-google-user', provider: 'google' }, env), true);
+    assert.equal(aiAllowed({ ...user, _id: 'new-email-user', email: 'person@example.com', provider: 'password' }, env), true);
+    assert.equal(aiAllowed(user, { ...env, AI_ALLOWED_USER_IDS: 'someone-else', AI_PUBLIC_RELEASE_APPROVED: 'false' }), true);
     assert.equal(aiAllowed({ ...user, emailVerifiedAt: null }, env), false);
     assert.equal(aiAllowed({ ...user, aiAccessSuspendedAt: new Date() }, env), false);
     assert.equal(aiAllowed({ ...user, email: 'person@mailinator.com' }, env), false);
+    assert.equal(aiAllowed(user, { ...env, AI_ENABLED: 'false' }), false);
 });
 
 test('Turnstile requires a valid action and hostname, and fails closed', async () => {

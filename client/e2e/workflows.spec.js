@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function mockApi(page) {
-  const state = { signedIn: false, pendingEmail: null, applications: [], resumes: [], coverLetters: [], versions: {}, credits: 10, aiEnabled: false, usageUnavailable: false, consent: null };
+  const state = { signedIn: false, pendingEmail: null, verificationRequests: 0, applications: [], resumes: [], coverLetters: [], versions: {}, credits: 10, aiEnabled: false, usageUnavailable: false, consent: null };
   const user = { id: 'user-1', name: 'Test User', email: 'test@example.com', provider: 'password' };
   const reply = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 
@@ -15,6 +15,11 @@ async function mockApi(page) {
 
     if (path === '/api/auth/me' && method === 'GET')
       return reply(route, state.signedIn ? 200 : 401, state.signedIn ? { user } : { message: 'Not signed in' });
+    if (path === '/api/auth/verification/confirm' && method === 'POST') {
+      state.verificationRequests += 1;
+      return reply(route, state.verificationRequests === 1 ? 200 : 400,
+        state.verificationRequests === 1 ? { message: 'Email verified' } : { message: 'Verification link is invalid or expired' });
+    }
     if (path === '/api/auth/login' && method === 'POST') {
       state.signedIn = true;
       return reply(route, 200, { user });
@@ -202,6 +207,63 @@ test('manual signup waits for a matching email code and has no resume field', as
   expect(state.signedIn).toBe(true);
 });
 
+test('legacy verification link submits its one-time token once', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.goto('/verify-email?token=' + 'a'.repeat(64));
+  await expect(page.getByRole('status')).toContainText('Your email is verified');
+  expect(state.verificationRequests).toBe(1);
+});
+
+test('public and protected pages render at phone, tablet, and desktop widths without page errors', async ({ page }) => {
+  const state = await mockApi(page);
+  const pageErrors = [];
+  const failedRequests = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('requestfailed', (request) => {
+    const failure = request.failure()?.errorText || '';
+    if (request.url().startsWith('http://127.0.0.1:4173/') && !failure.includes('ERR_ABORTED'))
+      failedRequests.push(`${request.url()}: ${failure}`);
+  });
+  const publicPages = [
+    ['/', 'Your next career move starts here.'], ['/login', 'Welcome back'],
+    ['/register', 'Create your account'], ['/forgot-password', 'Reset your password'],
+    ['/reset-password', 'Choose a new password'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms of Service'],
+  ];
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const [path, heading] of publicPages) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    }
+    state.signedIn = true;
+    for (const [path, heading] of [['/app', 'My applications'], ['/app/documents', 'My documents'], ['/app/settings', 'Account settings']]) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    }
+    state.signedIn = false;
+  }
+  expect(pageErrors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});
+
+test('login shows server and network failures without creating a session', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.route('http://127.0.0.1:4173/api/auth/login', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'Invalid email or password' }) }));
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill('wrong@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('wrong-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Invalid email or password');
+  expect(state.signedIn).toBe(false);
+  await page.unroute('http://127.0.0.1:4173/api/auth/login');
+  await page.route('http://127.0.0.1:4173/api/auth/login', (route) => route.abort('failed'));
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Cannot reach the server');
+  expect(state.signedIn).toBe(false);
+});
+
 test('user creates, moves, searches, edits, and deletes an application', async ({ page }) => {
   const state = await mockApi(page);
   await page.goto('/login');
@@ -212,6 +274,9 @@ test('user creates, moves, searches, edits, and deletes an application', async (
 
   await page.getByRole('button', { name: /New application/ }).click();
   const form = page.getByRole('dialog', { name: 'New application' });
+  await expect(form.getByLabel('Job URL *')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(form.getByRole('button', { name: 'Save application' })).toBeFocused();
   await expect(form.getByLabel('Status *')).toHaveValue('applied');
   await form.getByLabel('Job URL *').fill('https://example.com/job');
   await form.getByLabel('Job title *').fill('Product Designer');
@@ -241,6 +306,7 @@ test('user creates, moves, searches, edits, and deletes an application', async (
 
   await page.getByRole('searchbox', { name: 'Search applications' }).fill('missing company');
   await expect(page.locator('.card')).toHaveCount(0);
+  await expect(page.getByText('No applications match')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search applications' }).fill('Acme');
   await expect(page.locator('.column[data-status="interview"] .card')).toHaveCount(1);
   await page.getByRole('searchbox', { name: 'Search applications' }).clear();
@@ -319,6 +385,9 @@ test('My Documents shows resumes and saved letters without a career profile', as
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('listitem').filter({ hasText: 'renamed.pdf' }).getByRole('button', { name: 'Delete' }).click();
   await expect.poll(() => state.resumes.length).toBe(1);
+  await page.getByRole('button', { name: /Cover Letters/ }).click();
+  await page.getByRole('link', { name: 'Open job' }).click();
+  await expect(page.getByRole('dialog', { name: 'Engineer' })).toBeVisible();
 });
 
 test('restricted user generates, edits, copies and deletes a cover letter', async ({ page }) => {
@@ -370,7 +439,7 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe('%PDF-');
   expect(state.credits).toBe(9);
   await workspace.getByLabel('Revision instructions').fill('Make it shorter');
-  await workspace.getByRole('button', { name: 'Refine', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Refine letter', exact: true }).click();
   await expect(workspace.getByRole('textbox', { name: 'Cover letter', exact: true })).toHaveValue(/shorter revised letter/);
   await expect(workspace.getByText('8 of 10 credits available')).toBeVisible();
   expect(state.credits).toBe(8);
@@ -378,7 +447,7 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   await workspace.getByRole('button', { name: 'Close cover letter' }).click();
   await page.getByRole('button', { name: 'Generate cover letter' }).click();
   await workspace.getByRole('button', { name: 'Letter 1' }).click();
-  await expect(workspace.getByRole('button', { name: 'Refine', exact: true })).toBeDisabled();
+  await expect(workspace.getByRole('button', { name: 'Refine letter', exact: true })).toBeDisabled();
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Manual edit with no credits.');
   await workspace.getByRole('button', { name: 'Save edits' }).click();
   await expect(workspace.getByText('Edits saved.')).toBeVisible();

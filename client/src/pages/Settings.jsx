@@ -85,17 +85,19 @@ export default function Settings() {
             </form>
             {profileMessage && <p role="status">{profileMessage}</p>}
         </section>
-        {user.provider !== 'google' && <section className="settings-section">
+        <section className="settings-section">
             <h3>Email verification</h3>
-            <p>{user.emailVerified ? 'Your email is verified.' : 'Verify your email to use AI writing. Check your inbox or request a link below.'}</p>
-            {!user.emailVerified && <button type="button" disabled={busy} onClick={async () => {
+            <p>{user.emailVerified ? user.provider === 'google' ? 'Your email was verified when you signed in with Google.' : 'Your email is verified.'
+                : user.provider === 'google' ? 'Sign out and sign in with Google again to verify your email.'
+                    : 'Verify your email to use AI writing. Check your inbox or request a link below.'}</p>
+            {!user.emailVerified && user.provider !== 'google' && <button type="button" disabled={busy} onClick={async () => {
                 setBusy(true); setVerificationMessage('');
                 try { const { data } = await api.post('/auth/verification/send'); setVerificationMessage(data.message); }
                 catch (error) { setVerificationMessage(error.response?.data?.message || 'Could not send verification email.'); }
                 finally { setBusy(false); }
             }}>Resend verification email</button>}
             {verificationMessage && <p role="status">{verificationMessage}</p>}
-        </section>}
+        </section>
         {user.provider !== 'google' && <section className="settings-section">
             <h3>Change password</h3>
             <form onSubmit={savePassword}>

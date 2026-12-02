@@ -1,21 +1,30 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import api from '../api/client';
+import { useLocation } from 'react-router-dom';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+    const { pathname } = useLocation();
     const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const [verifiedPath, setVerifiedPath] = useState(null);
+    const isPublicPage = ['/', '/privacy', '/terms'].includes(pathname);
+    const loading = !isPublicPage && !user && verifiedPath !== pathname;
 
     // Sessions live in an httpOnly cookie; the browser never reads the token.
     useEffect(() => {
         localStorage.removeItem('token');
+        // Marketing and legal pages never need a session. This also keeps a
+        // sleeping free-tier API from delaying their first render.
+        if (isPublicPage || user) return;
+        let active = true;
         api
             .get('/auth/me')
-            .then((res) => setUser(res.data.user))
-            .catch(() => setUser(null))
-            .finally(() => setLoading(false));
-    }, []);
+            .then((res) => { if (active) setUser(res.data.user); })
+            .catch(() => { if (active) setUser(null); })
+            .finally(() => { if (active) setVerifiedPath(pathname); });
+        return () => { active = false; };
+    }, [pathname, user, isPublicPage]);
 
     const handleAuth = (data) => {
         setUser(data.user);

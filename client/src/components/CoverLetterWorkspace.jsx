@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import useDialogFocus from './useDialogFocus';
 import './CoverLetterWorkspace.css';
 
 const physicalLocation = (value) => typeof value === 'string' &&
@@ -16,6 +17,7 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
     const { user } = useAuth();
     const dialog = useRef(null);
     const closeButton = useRef(null);
+    useDialogFocus(dialog, closeButton);
     const resumeFileInput = useRef(null);
     const generateKey = useRef(null);
     const regenerateKey = useRef(null);
@@ -38,7 +40,6 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
     const dirty = !!active && draft !== active.content;
     const policyCurrent = policy?.consent?.version === policy?.version && !!policy?.consent?.acceptedAt;
     useEffect(() => {
-        closeButton.current?.focus();
         Promise.all([api.get(`/applications/${application._id}/cover-letters`), api.get('/resumes'), api.get('/ai/policy')])
             .then(([letters, resumeResult, policyResult]) => {
                 setSaved(letters.data.coverLetters);
@@ -56,10 +57,6 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
     useEffect(() => {
         const onKey = (event) => {
             if (event.key === 'Escape') close();
-            if (event.key !== 'Tab' || !dialog.current) return;
-            const focusable = [...dialog.current.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];
-            if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable.at(-1)?.focus(); }
-            if (!event.shiftKey && document.activeElement === focusable.at(-1)) { event.preventDefault(); focusable[0]?.focus(); }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -175,13 +172,13 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
         {loading ? <p role="status">Loading cover letters…</p> : <>
             {!aiEnabled && <p className="letter-credits" role="status">{user.emailVerified === false
                 ? <>Verify your email in <Link to="/app/settings" onClick={onClose}>Account settings</Link> to use AI writing.</>
-                : user.aiAccessSuspended ? 'AI access is suspended for this account.' : 'AI writing is unavailable for this account.'} Saved letters can still be read, edited, copied, and downloaded.</p>}
+                : user.aiAccessSuspended ? 'AI access is suspended for this account.' : 'AI writing is currently unavailable. Please try again later.'} Saved letters can still be read, edited, copied, and downloaded.</p>}
             {aiEnabled && credits && <p className="letter-credits" role="status">{credits.remaining} of {credits.allocated} credits available.</p>}
             {active && aiEnabled && !policyCurrent && <div className="letter-notice"><p>Google Gemini will process the current draft, any selected resume text, and your revision instructions. Review AI output for errors. On an unpaid tier, use fictional test data only. <Link to="/privacy" target="_blank">Privacy Policy</Link></p><label><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> I understand and consent to this AI writing policy</label><button type="button" disabled={!accepted || busy} onClick={acceptPolicy}>Save consent</button></div>}
             {saved.length > 0 && <div className="letter-saved"><h3>Saved letters</h3><div>{saved.map((item, index) => <button key={item._id} type="button" onClick={() => loadSaved(item._id)} aria-current={active?._id === item._id ? 'true' : undefined}>{item.title || `Letter ${saved.length - index}`}</button>)}</div></div>}
             {active ? <div className="letter-editor"><div className="letter-editor-head"><label htmlFor="letter-content">Cover letter</label><div className="letter-editor-tools">
                     <button type="button" className="letter-new" onClick={() => { if (!dirty || window.confirm('Discard unsaved edits?')) { setActive(null); setDraft(''); setStep(policyCurrent ? 2 : 1); } }}>New letter</button>
-                    <button type="button" className="letter-icon-button" aria-label="Copy cover letter" title="Copy cover letter" onClick={() => navigator.clipboard.writeText(draft).then(() => setMessage('Copied.')).catch(() => setError('Could not copy text.'))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg></button>
+                    <button type="button" className="letter-icon-button" aria-label="Copy cover letter" title="Copy cover letter" onClick={() => navigator.clipboard.writeText(draft).then(() => setMessage('Cover letter copied.')).catch(() => setError('Could not copy the cover letter.'))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg></button>
                     <button type="button" className="letter-icon-button letter-delete-button" aria-label="Delete cover letter" title="Delete cover letter" disabled={busy} onClick={remove}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg></button>
                 </div></div><textarea id="letter-content" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={15000} rows={17} />
                 <div className="letter-actions letter-editor-actions"><button type="button" onClick={save} disabled={!dirty || busy}>Save edits</button><button type="button" className="secondary" onClick={downloadPDF}>Download PDF</button></div>
@@ -189,7 +186,7 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
                     <label>Tone<select name="tone" value={form.tone} onChange={change}>{tones.map((tone) => <option key={tone} value={tone}>{tone[0].toUpperCase() + tone.slice(1)}</option>)}</select></label>
                     <label>Length<select name="length" value={form.length} onChange={change}><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></select></label></div>
                     <label>Revision instructions<textarea value={instructions} onChange={(event) => { setInstructions(event.target.value); regenerateKey.current = null; }} maxLength={2000} rows={3} placeholder="Describe what to change, or leave blank for a fresh take" /></label>
-                    <button disabled={busy || !credits || credits.remaining < credits.regenerationCost}>{busy ? 'Writing…' : 'Refine'}</button></form>}
+                    <button disabled={busy || !credits || credits.remaining < credits.regenerationCost}>{busy ? 'Writing…' : 'Refine letter'}</button></form>}
             </div> : aiEnabled ? <div className="letter-form">
                 <p className="letter-step">Step {step} of 4 · {['AI writing policy', 'Job details', 'Applicant information', 'Writing preferences'][step - 1]}</p>
                 {step === 1 && <section><h3>AI writing policy</h3><p>Google Gemini processes the job and applicant information you choose to submit. AI drafts can contain errors or unsupported claims. Review and edit the letter before sending it. On an unpaid Gemini tier, do not submit real personal, sensitive, or confidential information; use fictional test data only. <Link to="/privacy" target="_blank">Privacy Policy</Link></p>

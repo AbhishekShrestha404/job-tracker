@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { COLUMNS } from '../constants';
+import useDialogFocus from './useDialogFocus';
 
 const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 
 export default function ApplicationForm({ application, onSave, onClose }) {
+    const dialogRef = useRef(null);
+    const firstFieldRef = useRef(null);
+    useDialogFocus(dialogRef, firstFieldRef);
     const initialForm = {
         company: application?.company || '',
         role: application?.role || '',
@@ -83,13 +87,13 @@ export default function ApplicationForm({ application, onSave, onClose }) {
 
     return (
         <div className="modal-backdrop" onMouseDown={close}>
-            <div className="modal application-form" role="dialog" aria-modal="true" aria-labelledby="application-form-title" onMouseDown={(e) => e.stopPropagation()}>
+            <div ref={dialogRef} className="modal application-form" role="dialog" aria-modal="true" aria-labelledby="application-form-title" onMouseDown={(e) => e.stopPropagation()}>
                 <h2 id="application-form-title">{application ? 'Edit application' : 'New application'}</h2>
                 {error && <p className="error" role="alert">{error}</p>}
 
                 <form onSubmit={handleSubmit}>
                     <label className="form-field">Job URL *
-                        <input name="jobUrl" type="url" placeholder="https://company.com/careers/role" value={form.jobUrl} onChange={handleChange} required />
+                        <input ref={firstFieldRef} name="jobUrl" type="url" placeholder="https://company.com/careers/role" value={form.jobUrl} onChange={handleChange} required />
                     </label>
                     <div className="form-grid">
                         <label className="form-field">Job title *
