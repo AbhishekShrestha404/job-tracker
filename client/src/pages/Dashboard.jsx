@@ -61,7 +61,7 @@ export default function Dashboard() {
             }
             setError('');
         } catch {
-            setError('Could not load applications');
+            setError('Could not load applications. Check your connection and try again.');
         } finally {
             setLoading(false);
         }
@@ -94,7 +94,7 @@ export default function Dashboard() {
             await load();
             setNotice('Application deleted.');
         } catch {
-            setError('Could not delete application');
+            setError('Could not delete the application. Please try again.');
         }
     };
 
@@ -115,7 +115,7 @@ export default function Dashboard() {
             await api.patch('/applications/reorder', { items });
             setNotice('Board updated.');
         } catch {
-            setError('Could not save the new order');
+            setError('Could not save the new order. Your board has been restored.');
             load(); // snap back to what the server has
         }
     };
@@ -126,7 +126,7 @@ export default function Dashboard() {
             <main className="container wide">
                 <div className="toolbar">
                     <div className="toolbar-heading">
-                        <h2>My applications</h2>
+                        <h1>My applications</h1>
                         <p>{totalApplications === 0 ? 'Add your first application to start tracking.' : `${totalApplications} application${totalApplications === 1 ? '' : 's'} across your board`}</p>
                     </div>
                     <div className="toolbar-right">
@@ -137,7 +137,7 @@ export default function Dashboard() {
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
-                        <button onClick={() => setEditing({})}>+ New application</button>
+                        <button onClick={() => setEditing({})}>New application</button>
                     </div>
                 </div>
 
@@ -149,8 +149,11 @@ export default function Dashboard() {
                             : 'Drag a card to change its stage. Click a card to see its details.'}
                 </p>
 
-                {error && <p className="error">{error}</p>}
+                {error && <p className="error" role="alert">{error} <button className="text-button" type="button" onClick={load}>Reload board</button></p>}
                 {notice && <p className="board-notice" role="status">{notice}</p>}
+
+                {!loading && query && Object.values(visibleColumns).every((items) => items.length === 0) &&
+                    <p className="search-empty" role="status">No applications match “{search.trim()}”. <button className="text-button" type="button" onClick={() => setSearch('')}>Clear search</button></p>}
 
                 {loading ? (
                     <div className="board board-loading" role="status" aria-label="Loading applications">

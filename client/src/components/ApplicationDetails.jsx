@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { COLUMNS } from '../constants';
+import useDialogFocus from './useDialogFocus';
 
 const formatDate = (value) => value
     ? new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
@@ -20,11 +21,12 @@ const formatSalary = ({ salaryMin, salaryMax, salaryCurrency, salaryPeriod, sala
 
 export default function ApplicationDetails({ application, onClose, onEdit, onDelete, onStatusChange, canGenerateCoverLetter, onCoverLetter }) {
     const closeButton = useRef(null);
+    const dialogRef = useRef(null);
+    useDialogFocus(dialogRef, closeButton);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
     useEffect(() => {
-        closeButton.current?.focus();
         const onKey = (event) => { if (event.key === 'Escape') onClose(); };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -48,7 +50,7 @@ export default function ApplicationDetails({ application, onClose, onEdit, onDel
 
     return (
         <div className="modal-backdrop details-backdrop" onMouseDown={onClose}>
-            <section className="modal application-details" role="dialog" aria-modal="true" aria-labelledby="details-title" onMouseDown={(event) => event.stopPropagation()}>
+            <section ref={dialogRef} className="modal application-details" role="dialog" aria-modal="true" aria-labelledby="details-title" onMouseDown={(event) => event.stopPropagation()}>
                 <div className="details-header">
                     <div>
                         <h2 id="details-title">{application.role}</h2>

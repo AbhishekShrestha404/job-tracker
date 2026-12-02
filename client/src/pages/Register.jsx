@@ -12,6 +12,7 @@ export default function Register() {
     const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '' });
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [pendingEmail, setPendingEmail] = useState(() => sessionStorage.getItem('pendingRegistrationToken') ? sessionStorage.getItem('pendingRegistrationEmail') || '' : '');
     const [registrationToken, setRegistrationToken] = useState(() => sessionStorage.getItem('pendingRegistrationToken') || '');
@@ -80,6 +81,7 @@ export default function Register() {
         try {
             await api.post('/auth/register/resend', { email: pendingEmail, registrationToken, turnstileToken });
             setCode('');
+            setNotice('A new code was sent. Check your email.');
         } catch (err) {
             setError(err.response?.data?.message || 'Could not resend the code.');
         } finally {
@@ -106,6 +108,7 @@ export default function Register() {
         <AuthLayout variant="register" title={pendingEmail ? 'Check your email' : 'Create your account'} description={pendingEmail ? `Enter the six-digit code sent to ${pendingEmail}. It expires in 10 minutes.` : 'Start keeping your applications and next steps together.'}>
             {pendingEmail ? <form className="auth-form" onSubmit={handleVerify}>
                 {error && <p className="auth-form-error" role="alert">{error}</p>}
+                {notice && <p className="board-notice" role="status">{notice}</p>}
                 <div className="auth-field"><label htmlFor="register-code">Verification code</label><input id="register-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} required /></div>
                 <button className="auth-submit" type="submit" disabled={submitting || code.length !== 6}>{submitting ? 'Verifying…' : 'Verify and create account'}</button>
                 <Turnstile onToken={setTurnstileToken} resetKey={challengeKey} />

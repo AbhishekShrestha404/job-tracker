@@ -16,5 +16,5 @@ export default function VerifyEmail() {
             .then(async () => { await refreshUser().catch(() => {}); setMessage('Your email is verified. You can use AI writing when it is available for your account.'); })
             .catch((error) => setMessage(error.response?.data?.message || 'Could not verify your email.'));
     }, [token, refreshUser]);
-    return <main className="settings-page"><h1>Email verification</h1><p role="status">{message}</p><Link to="/app/settings">Account settings</Link></main>;
+    return <main className="verification-page"><Link className="navbar-brand" to="/" aria-label="JobTracker home"><img src="/logo.svg" alt="" /><span>JobTracker</span></Link><section className="verification-panel"><h1>Email verification</h1><p role="status">{message}</p><Link to="/app/settings">Go to account settings</Link></section></main>;
 }

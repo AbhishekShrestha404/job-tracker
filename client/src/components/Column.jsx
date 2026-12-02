@@ -25,7 +25,7 @@ export default function Column({ id, title, applications, dragDisabled, onView }
                             onView={onView}
                         />
                     ))}
-                    {applications.length === 0 && <p className="empty">{dragDisabled ? 'No matching applications' : 'No applications yet'}</p>}
+                    {applications.length === 0 && <p className="empty">{dragDisabled ? 'No matches in this stage' : 'No applications in this stage yet'}</p>}
                 </div>
             </SortableContext>
         </section>

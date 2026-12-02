@@ -11,6 +11,7 @@ export default function Documents() {
     const [resumes, setResumes] = useState([]);
     const [letters, setLetters] = useState([]);
     const [busy, setBusy] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [preview, setPreview] = useState(null);
@@ -35,7 +36,7 @@ export default function Documents() {
     useEffect(() => { loadDocuments().then(([resumeResult, letterResult]) => {
         setResumes(resumeResult.data.resumes);
         setLetters(letterResult.data.coverLetters);
-    }).catch(() => setError('Could not load documents.')); }, []);
+    }).catch(() => setError('Could not load documents. Check your connection and try again.')).finally(() => setLoading(false)); }, []);
     const act = async (operation, success) => {
         setBusy(true); setError(''); setNotice('');
         try { await operation(); await refresh(); setNotice(success); }
@@ -70,12 +71,13 @@ export default function Documents() {
     const showResumes = tab !== 'letters';
     const showLetters = tab !== 'resumes';
     return <><Navbar /><main className="documents-page">
-        <header className="documents-heading"><div><p className="documents-eyebrow">YOUR LIBRARY</p><h1>My documents</h1><p>Keep your resumes ready and your cover letters close to their applications.</p></div>
+        <header className="documents-heading"><div><h1>My documents</h1><p>Keep your resumes ready and your cover letters close to their applications.</p></div>
             <label className="documents-upload">Upload resume<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={busy} onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} /></label>
         </header>
         <nav className="documents-tabs" aria-label="Document type">{[['all', 'All'], ['resumes', 'Resumes'], ['letters', 'Cover Letters']].map(([id, label]) =>
             <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label} <span>{id === 'all' ? resumes.length + letters.length : id === 'resumes' ? resumes.length : letters.length}</span></button>)}</nav>
-        {error && <p className="error" role="alert">{error}</p>}{notice && <p className="board-notice" role="status">{notice}</p>}
+        {error && <p className="error" role="alert">{error} <button className="text-button" type="button" onClick={() => { setError(''); setLoading(true); refresh().catch(() => setError('Could not load documents. Check your connection and try again.')).finally(() => setLoading(false)); }}>Reload documents</button></p>}{notice && <p className="board-notice" role="status">{notice}</p>}
+        {loading ? <div className="documents-loading" role="status" aria-label="Loading documents"><span className="skeleton skeleton-heading" /><span className="skeleton skeleton-card" /><span className="skeleton skeleton-card" /></div> : <>
         {showResumes && <section className="documents-section"><h2>Resumes</h2>{resumes.length ? <ul className="documents-list">{resumes.map((resume) => <li key={resume._id}>
             <div className="documents-icon">CV</div><div className="documents-info"><strong>{resume.name}</strong><small>{resume.mimeType === 'application/pdf' ? 'PDF' : 'DOCX'} · {new Date(resume.createdAt).toLocaleDateString()} · <span className={`documents-status status-${resume.processingStatus}`}>{resume.processingStatus}</span>{resume.isDefault && ' · Default'}</small></div>
             <div className="documents-actions"><button onClick={() => fileAction(resume, false)}>View</button><button onClick={() => fileAction(resume, true)}>Download</button>
@@ -90,7 +92,7 @@ export default function Documents() {
                 <button onClick={() => { if (preview?._id === letter._id && previewDirty) { setError('Save edits before downloading a PDF.'); return; } act(async () => { const { data } = await api.get(`/cover-letters/${letter._id}/pdf`, { responseType: 'blob' }); const url = URL.createObjectURL(data); const a = document.createElement('a'); a.href = url; a.download = `cover-letter-${letter._id}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }, 'PDF downloaded.'); }}>Download PDF</button></div>
         </li>)}</ul> : <p className="documents-empty">No cover letters yet. Open a tracked job to write one.</p>}
             {preview && <div className="documents-preview"><h3>{preview.title || 'Cover letter'}</h3><label htmlFor="documents-letter-content">Letter content</label><textarea id="documents-letter-content" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={15000} rows={16} />
-                <div className="documents-actions"><button disabled={!previewDirty || busy} onClick={saveLetter}>Save edits</button><button onClick={() => navigator.clipboard.writeText(draft).then(() => setNotice('Copied.')).catch(() => setError('Could not copy text.'))}>Copy</button><button onClick={() => { if (!previewDirty || window.confirm('Discard unsaved edits?')) { setPreview(null); setDraft(''); } }}>Close</button></div></div>}
-        </section>}
+                <div className="documents-actions"><button disabled={!previewDirty || busy} onClick={saveLetter}>Save edits</button><button onClick={() => navigator.clipboard.writeText(draft).then(() => setNotice('Cover letter copied.')).catch(() => setError('Could not copy the cover letter.'))}>Copy letter</button><button onClick={() => { if (!previewDirty || window.confirm('Discard unsaved edits?')) { setPreview(null); setDraft(''); } }}>Close</button></div></div>}
+        </section>}</>}
     </main></>;
 }

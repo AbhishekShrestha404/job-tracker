@@ -50,6 +50,7 @@ export default function AuthLayout({ title, description, variant, children }) {
                 <p className="auth-story-foot">Every opportunity has its place.</p>
             </aside>
             <main className="auth-main">
+                <Link className="auth-mobile-brand" to="/" aria-label="JobTracker home"><img src="/logo.svg" alt="" /><span>JobTracker</span></Link>
                 <div className="auth-panel">
                     <div className="auth-heading"><h1>{title}</h1><p>{description}</p></div>
                     {children}

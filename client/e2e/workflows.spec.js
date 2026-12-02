@@ -274,6 +274,9 @@ test('user creates, moves, searches, edits, and deletes an application', async (
 
   await page.getByRole('button', { name: /New application/ }).click();
   const form = page.getByRole('dialog', { name: 'New application' });
+  await expect(form.getByLabel('Job URL *')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(form.getByRole('button', { name: 'Save application' })).toBeFocused();
   await expect(form.getByLabel('Status *')).toHaveValue('applied');
   await form.getByLabel('Job URL *').fill('https://example.com/job');
   await form.getByLabel('Job title *').fill('Product Designer');
@@ -303,6 +306,7 @@ test('user creates, moves, searches, edits, and deletes an application', async (
 
   await page.getByRole('searchbox', { name: 'Search applications' }).fill('missing company');
   await expect(page.locator('.card')).toHaveCount(0);
+  await expect(page.getByText('No applications match')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search applications' }).fill('Acme');
   await expect(page.locator('.column[data-status="interview"] .card')).toHaveCount(1);
   await page.getByRole('searchbox', { name: 'Search applications' }).clear();
@@ -435,7 +439,7 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe('%PDF-');
   expect(state.credits).toBe(9);
   await workspace.getByLabel('Revision instructions').fill('Make it shorter');
-  await workspace.getByRole('button', { name: 'Refine', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Refine letter', exact: true }).click();
   await expect(workspace.getByRole('textbox', { name: 'Cover letter', exact: true })).toHaveValue(/shorter revised letter/);
   await expect(workspace.getByText('8 of 10 credits available')).toBeVisible();
   expect(state.credits).toBe(8);
@@ -443,7 +447,7 @@ test('restricted user generates, edits, copies and deletes a cover letter', asyn
   await workspace.getByRole('button', { name: 'Close cover letter' }).click();
   await page.getByRole('button', { name: 'Generate cover letter' }).click();
   await workspace.getByRole('button', { name: 'Letter 1' }).click();
-  await expect(workspace.getByRole('button', { name: 'Refine', exact: true })).toBeDisabled();
+  await expect(workspace.getByRole('button', { name: 'Refine letter', exact: true })).toBeDisabled();
   await workspace.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Manual edit with no credits.');
   await workspace.getByRole('button', { name: 'Save edits' }).click();
   await expect(workspace.getByText('Edits saved.')).toBeVisible();
