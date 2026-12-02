@@ -46,6 +46,19 @@ function providerError(error) {
     else mapped = new AIServiceError('PROVIDER_ERROR', 'AI provider request failed');
     const status = error?.status ?? error?.statusCode;
     if (Number.isInteger(status) && status >= 400 && status <= 599) mapped.providerStatus = status;
+    if (error?.name === 'ApiError' && typeof error.message === 'string') {
+        try {
+            const response = JSON.parse(error.message).error;
+            const reason = response?.details?.find((detail) => typeof detail?.reason === 'string')?.reason;
+            if (typeof reason === 'string' && /^[A-Z_]{3,64}$/.test(reason)) mapped.providerReason = reason;
+            const message = response?.message;
+            if (typeof message === 'string') {
+                if (/api key not valid|invalid api key/i.test(message)) mapped.providerIssue = 'INVALID_API_KEY';
+                else if (/model.*(?:not found|not supported|unavailable)/i.test(message)) mapped.providerIssue = 'MODEL_UNAVAILABLE';
+                else if (/token.*(?:exceed|limit)/i.test(message)) mapped.providerIssue = 'TOKEN_LIMIT';
+            }
+        } catch { /* Only structured, allowlisted diagnostics may enter logs. */ }
+    }
     mapped.usage = usage;
     return mapped;
 }

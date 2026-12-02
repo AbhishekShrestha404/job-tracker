@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import User from '../src/models/User.js';
 import CareerProfile from '../src/models/CareerProfile.js';
 import { AIServiceError, GeminiProvider, createAIService, readAIConfig } from '../src/services/ai.js';
+import { logAIEvent } from '../src/services/aiTelemetry.js';
 
 test('AI configuration, provider parsing, limits, timeout and mocked calls', async () => {
     assert.equal(readAIConfig({ AI_ENABLED: 'false' }).enabled, false);
@@ -54,6 +55,29 @@ test('AI configuration, provider parsing, limits, timeout and mocked calls', asy
     client.models.countTokens = async () => { const err = new Error('private model details'); err.status = 404; throw err; };
     await assert.rejects(() => service.generate({ prompt: 'text' }), (err) => err.code === 'PROVIDER_ERROR' &&
         err.providerStatus === 404 && err.providerStage === 'count_tokens' && !err.message.includes('private'));
+    client.models.countTokens = async () => {
+        const err = new Error(JSON.stringify({ error: { message: 'API key not valid. Private prompt: test applicant details',
+            details: [{ reason: 'API_KEY_INVALID' }] } }));
+        err.name = 'ApiError'; err.status = 400; throw err;
+    };
+    let diagnostic;
+    await assert.rejects(() => service.generate({ prompt: 'text' }), (err) => {
+        diagnostic = err;
+        return err.providerStatus === 400 && err.providerStage === 'count_tokens' &&
+            err.providerReason === 'API_KEY_INVALID' && err.providerIssue === 'INVALID_API_KEY' &&
+            !err.message.includes('Private prompt');
+    });
+    const originalInfo = console.info;
+    let logged;
+    try {
+        console.info = (value) => { logged = JSON.parse(value); };
+        logAIEvent({ requestId: 'test', feature: 'generation', status: 'failed', durationMs: 1,
+            errorCode: diagnostic.code, providerStatus: diagnostic.providerStatus, providerStage: diagnostic.providerStage,
+            providerReason: diagnostic.providerReason, providerIssue: diagnostic.providerIssue });
+    } finally { console.info = originalInfo; }
+    assert.equal(logged.providerReason, 'API_KEY_INVALID');
+    assert.equal(logged.providerIssue, 'INVALID_API_KEY');
+    assert.doesNotMatch(JSON.stringify(logged), /Private prompt|test applicant details/);
     assert.ok(AIServiceError);
 });
 
