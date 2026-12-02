@@ -97,6 +97,8 @@ AI requests emit JSON log records with request ID, feature, status, duration, to
 
 Run `npm test` in `server`, then `npm run build`, `npm run lint`, and `npm run test:e2e` in `client`. Server tests use Node's built-in test runner and Vitest; browser tests use Playwright and a mock API. No real Gemini key or production database is needed. Database-backed integration and live provider smoke tests require a separate test database and test provider project; never point destructive tests at production. Google sign in and email delivery also need a configured test environment for live end-to-end checks.
 
+Opt-in integration checks are in `server/integration`. Run `TEST_LIVE_GEMINI=true node --test integration/gemini.live.test.js` with a configured server-side key to send one synthetic prompt. Run `TEST_MONGODB_URI='mongodb://127.0.0.1:27018/jobtracker_qa?directConnection=true' node --test integration/mongodb.test.js` against an isolated local MongoDB replica set. The MongoDB test rejects remote hosts and non-QA database names. Neither command is part of the default test suite.
+
 ## Known limitations and next steps
 - Google sign in and password recovery require external provider configuration.
 - Account export still requires manual support.

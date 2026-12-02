@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-02
 
-**Branch:** `qa/full-app-audit`
+**Branches:** `qa/full-app-audit` (initial audit), `qa/live-integration-checks` (follow-up)
 
-**Environment:** local source, mocked API and services; no production database, Gemini project, Resend account, or deployed site was used.
+**Environment:** local source and mocked API for the initial audit. The follow-up used one configured Gemini key with synthetic text, Cloudflare's public test credentials, and an ephemeral local MongoDB container. No production database, Resend account, or deployed site was used.
 
 ## Architecture and inventory
 
@@ -50,7 +50,7 @@ The browser suite mocks API responses and uses synthetic job/resume data. Node t
 
 | Severity | Item | Next verification |
 | --- | --- | --- |
-| Medium, release gate | Live Google OAuth, Resend delivery, Cloudflare Turnstile, Gemini generation, and real MongoDB transactions/GridFS were not exercised in this audit. Provider configuration and behavior may differ from mocks. | Run a separate staging environment with test accounts, a test database, synthetic applicant data, and controlled provider quotas. |
+| Medium, release gate | Live Google OAuth, Resend delivery, and a real Turnstile widget with its own configured site and secret keys remain untested. Provider configuration and behavior may differ from mocks. | Run a separate staging environment with test accounts, a test inbox, and provider keys. |
 | Medium, coverage gap | The browser tests do not click every control or exercise every modal branch. In particular, avatar upload/removal, resume extraction retry and file download, all sort/filter combinations, keyboard/touch drag, editor restore/version conflicts, every validation message, and all mobile interaction states lack complete browser coverage. | Add targeted tests and manually review these paths before release. |
 | Low | Lint reports two existing React warnings: a non-component export in `AuthContext.jsx` and state set during an effect in `Dashboard.jsx`. | Review during a separate refactor; neither warning failed the current build or observed tests. |
 | Low | The test run used Chromium only; Safari/WebKit and Firefox were not run. | Add cross-browser jobs if those browsers are supported. |
@@ -63,4 +63,13 @@ The browser suite mocks API responses and uses synthetic job/resume data. Node t
 4. With synthetic resume/job details and a controlled Gemini project, check generation/refinement, timeout and quota errors, credit reservation and release, idempotency, and usage records. Confirm policy and provider data handling before any real applicant data is submitted.
 5. Check the deployed client/API origin, cookie settings, browser console and network panel, and layout and interaction on actual phone/tablet devices. Exercise network interruption and duplicate submits.
 
-This audit did not deploy or push changes and made no production data mutations.
+## Live integration follow-up
+
+The follow-up used a separate branch and repeatable opt-in tests:
+
+- **Gemini:** `TEST_LIVE_GEMINI=true node --test integration/gemini.live.test.js` passed with the locally configured key and model `gemini-3.5-flash-lite`. A synthetic `READY` prompt produced nonempty text and positive input, output, and total token counts. The direct connectivity probe returned 18 input, 1 output, and 19 total tokens. This verifies the provider service call, not the full deployed generation/credit flow.
+- **MongoDB:** `TEST_MONGODB_URI='mongodb://127.0.0.1:27018/jobtracker_qa?directConnection=true' node --test integration/mongodb.test.js` passed against an ephemeral local MongoDB 8 replica set. It used real Mongoose indexes, user creation and canonical email uniqueness, authenticated application API ownership/search, GridFS write/read/delete, and transaction rollback. The test rejects any nonlocal URI or database name outside `jobtracker_qa`; it did not connect to the remote URI in `.env`.
+- **Turnstile:** A request to the live Cloudflare Siteverify API with [Cloudflare's official dummy token and secret](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) returned HTTP 200 and `success: true`. The test response uses hostname `example.com` and omits `action`, so it cannot satisfy this app's hostname/action checks. The app's success path needs a staging widget and matching keys; the existing mocked middleware test covers those checks.
+- **Google OAuth and Resend:** Not run live. A Google client ID is configured locally, but there is no staging OAuth test account or flow. `RESEND_API_KEY` and `VERIFICATION_EMAIL_FROM` are absent locally. The user confirmed there is no staging environment. These checks cannot be completed without that setup.
+
+The follow-up made no production data mutations, did not deploy, and did not push changes.
