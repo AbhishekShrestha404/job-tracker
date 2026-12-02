@@ -8,7 +8,7 @@ it('searches all fields shown in the board search UI and stays scoped to the use
     let filter;
     vi.spyOn(Application, 'find').mockImplementation((query) => {
         filter = query;
-        return { sort: async () => [] };
+        return { select: () => ({ sort: () => ({ lean: async () => [] }) }) };
     });
     const response = { json: vi.fn() };
     await getApplications({ user: { _id: '507f1f77bcf86cd799439011' }, query: { search: 'portfolio' } }, response, (error) => { throw error; });

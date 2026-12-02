@@ -16,7 +16,7 @@ export default function Login() {
     const [challengeKey, setChallengeKey] = useState(0);
     const challengeRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY);
 
-    if (loading) return <p className="center">Loading...</p>;
+    if (loading) return <p className="center" role="status">Connecting to JobTracker… The server may take a moment to wake up.</p>;
     if (user) return <Navigate to="/app" replace />;
 
     const handleChange = (event) => {

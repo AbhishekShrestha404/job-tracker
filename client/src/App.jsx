@@ -1,18 +1,44 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
 import Landing from './pages/Landing';
-import LegalPage from './pages/LegalPage';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import Settings from './pages/Settings';
-import VerifyEmail from './pages/VerifyEmail';
-import Documents from './pages/Documents';
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const LegalPage = lazy(() => import('./pages/LegalPage'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Settings = lazy(() => import('./pages/Settings'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const Documents = lazy(() => import('./pages/Documents'));
+
+const baseUrl = 'https://track-my-job-2026.vercel.app';
+const publicMeta = {
+  '/': ['JobTracker — Keep your job search in view', 'Keep every job application, deadline, and next step in one organized workspace.'],
+  '/privacy': ['Privacy Policy | JobTracker', 'Learn how JobTracker handles your account and job search information.'],
+  '/terms': ['Terms of Service | JobTracker', 'Read the terms for using JobTracker to organize your job applications.'],
+};
+
+function RouteMetadata() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const [title, description] = publicMeta[pathname] || ['JobTracker — Your workspace', 'Manage your job applications in JobTracker.'];
+    document.title = title;
+    document.querySelector('meta[name="description"]').content = description;
+    document.querySelector('meta[name="robots"]').content = publicMeta[pathname] ? 'index, follow' : 'noindex, nofollow';
+    document.querySelector('link[rel="canonical"]').href = `${baseUrl}${publicMeta[pathname] ? pathname : '/'}`;
+    document.querySelector('meta[property="og:title"]').content = title;
+    document.querySelector('meta[property="og:description"]').content = description;
+    document.querySelector('meta[property="og:url"]').content = `${baseUrl}${publicMeta[pathname] ? pathname : '/'}`;
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
   return (
+    <>
+    <RouteMetadata />
+    <Suspense fallback={<main className="center" role="status">Loading page…</main>}>
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
@@ -35,5 +61,7 @@ export default function App() {
       <Route path="/app/career-profile" element={<Navigate to="/app/documents" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
+    </>
   );
 }

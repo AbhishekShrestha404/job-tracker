@@ -101,10 +101,11 @@ export async function getApplications(req, res, next) {
             filter.$or = [{ company: rx }, { role: rx }, { location: rx }, { notes: rx }];
         }
 
-        const applications = await Application.find(filter).sort({
+        const applications = await Application.find(filter).select('-user -__v').sort({
+            status: 1,
             position: 1,
             createdAt: -1,
-        });
+        }).lean();
 
         res.json({ count: applications.length, applications });
     } catch (err) {
