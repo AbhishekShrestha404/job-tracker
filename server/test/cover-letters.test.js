@@ -56,7 +56,7 @@ test('prompt includes grounded data and defaults while omitting absent optional 
 
 test('calendar-month credit periods and configuration', () => {
     assert.equal(aiAllowed({ _id: userId }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' }), false);
-    assert.equal(aiAllowed({ _id: userId, email: 'a@example.com', emailVerifiedAt: new Date() }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key', AI_ALLOWED_USER_IDS: userId }), true);
+    assert.equal(aiAllowed({ _id: userId, email: 'a@example.com', emailVerifiedAt: new Date() }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' }), true);
     const december = creditPeriod(new Date('2026-12-31T23:59:59Z'));
     assert.equal(december.start.toISOString(), '2026-12-01T00:00:00.000Z');
     assert.equal(december.end.toISOString(), '2027-01-01T00:00:00.000Z');
@@ -71,7 +71,6 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     process.env.CLIENT_URL = 'http://localhost:5173';
     process.env.AI_ENABLED = 'true';
     process.env.GEMINI_API_KEY = 'test-key';
-    process.env.AI_ALLOWED_USER_IDS = userId;
     const originals = {
         user: User.findById, application: Application.findOne, profile: CareerProfile.findOne,
         resume: Resume.findOne,
@@ -103,7 +102,7 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
         AIUsageLog.updateOne = originals.usageUpdate;
         CoverLetterVersion.find = originals.versionFind; CoverLetterVersion.findOne = originals.versionFindOne;
         GeminiProvider.prototype.generate = originals.generate;
-        delete process.env.AI_ENABLED; delete process.env.GEMINI_API_KEY; delete process.env.AI_ALLOWED_USER_IDS;
+        delete process.env.AI_ENABLED; delete process.env.GEMINI_API_KEY;
     });
     const account = { _id: userId, name: 'Applicant', email: 'a@example.com', emailVerifiedAt: new Date(), sessionVersion: 0,
         aiPolicyConsent: { version: AI_POLICY_VERSION, acceptedAt: new Date() } };
@@ -218,8 +217,8 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
         ...(body ? { body: JSON.stringify(path.endsWith('/generate') ? { manualApplicantContext: 'Real work experience and achievements '.repeat(6), ...body } : body) } : {}),
     });
     assert.deepEqual(await (await request('/ai/access')).json(), { enabled: true });
-    assert.deepEqual(await (await request('/ai/access', 'GET', null, otherId)).json(), { enabled: false });
-    assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', {}, otherId)).status, 403);
+    assert.deepEqual(await (await request('/ai/access', 'GET', null, otherId)).json(), { enabled: true });
+    assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', {}, otherId)).status, 404);
     assert.equal((await request(`/applications/${otherId}/cover-letters/generate`, 'POST', {})).status, 404);
     assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { tone: 'bad' })).status, 400);
     assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { companyWebsite: 'javascript:bad' })).status, 400);
@@ -251,11 +250,9 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     assert.equal((await (await request(`/applications/${jobId}/cover-letters`)).json()).coverLetters.length, 1);
     assert.equal((await request(`/cover-letters/${letterId}`, 'GET', null, otherId)).status, 404);
     assert.equal((await request(`/cover-letters/${letterId}/pdf`, 'GET', null, otherId)).status, 404);
-    process.env.AI_ALLOWED_USER_IDS = `${userId},${otherId}`;
     assert.equal((await request(`/applications/${jobId}/cover-letters`, 'GET', null, otherId)).status, 404);
     assert.equal((await request(`/cover-letters/${letterId}`, 'GET', null, otherId)).status, 404);
     assert.equal((await request(`/cover-letters/${letterId}`, 'PATCH', { content: 'Stolen', baseVersion: 1 }, otherId)).status, 404);
-    process.env.AI_ALLOWED_USER_IDS = userId;
     assert.equal((await (await request(`/cover-letters/${letterId}`)).json()).coverLetter.content, letter.content);
     const pdf = await request(`/cover-letters/${letterId}/pdf`);
     assert.equal(pdf.status, 200);
