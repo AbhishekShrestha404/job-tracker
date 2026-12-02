@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { canonicalEmail, disposableEmail, normalizeEmail } from '../src/services/emailEligibility.js';
 import { aiAllowed } from '../src/middleware/aiAccess.js';
 import { requireTurnstile } from '../src/middleware/turnstile.js';
-import { verificationDigest } from '../src/services/emailVerification.js';
+import { verificationDigest, verificationEmailConfigured } from '../src/services/emailVerification.js';
 import { confirmVerification } from '../src/controllers/auth.controller.js';
 import User from '../src/models/User.js';
 
@@ -54,6 +54,8 @@ test('Turnstile requires a valid action and hostname, and fails closed', async (
 });
 
 test('verification token is hashed, single use, and expires', async () => {
+    assert.equal(verificationEmailConfigured({}), false);
+    assert.equal(verificationEmailConfigured({ RESEND_API_KEY: 'test', VERIFICATION_EMAIL_FROM: 'noreply@example.com', CLIENT_URL: 'https://example.com' }), true);
     const original = User.findOneAndUpdate;
     const token = 'a'.repeat(64);
     const expected = verificationDigest(token);

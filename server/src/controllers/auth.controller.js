@@ -15,7 +15,7 @@ import Resume from '../models/Resume.js';
 import { deleteResumeFile } from '../services/resumeStorage.js';
 import { clearSession, createSession } from '../auth/session.js';
 import { canonicalEmail, disposableEmail, normalizeEmail } from '../services/emailEligibility.js';
-import { sendVerificationEmail, verificationDigest } from '../services/emailVerification.js';
+import { sendVerificationEmail, verificationDigest, verificationEmailConfigured } from '../services/emailVerification.js';
 
 const googleClient = new OAuth2Client();
 const publicUser = (user) => ({
@@ -180,6 +180,8 @@ export async function resendVerification(req, res, next) {
     try {
         if (req.user.emailVerifiedAt) return res.json({ message: 'Email is already verified' });
         if (disposableEmail(req.user.email)) return res.status(400).json({ message: 'Use a permanent email address' });
+        if (!verificationEmailConfigured())
+            return res.status(503).json({ message: 'Email verification is not configured yet. Please try again later.' });
         const user = await User.findById(req.user._id).select('+emailVerificationSentAt');
         if (user.emailVerificationSentAt && Date.now() - user.emailVerificationSentAt.getTime() < 60000)
             return res.status(429).json({ message: 'Wait a minute before requesting another email' });

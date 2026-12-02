@@ -94,6 +94,9 @@ test('authentication, validation, and ownership boundaries', async (t) => {
     const me = await request('/api/auth/me', { headers: { Cookie: session } });
     assert.equal(me.status, 200);
     assert.equal((await me.json()).user.email, account.email);
+    const unsentVerification = await request('/api/auth/verification/send', { method: 'POST', headers: { Cookie: session } });
+    assert.equal(unsentVerification.status, 503);
+    assert.match((await unsentVerification.json()).message, /not configured/);
 
     const suspendPath = '/api/admin/users/507f1f77bcf86cd799439013/ai-access';
     const forbiddenAdmin = await request(suspendPath, { method: 'PATCH', headers: { Cookie: session }, body: JSON.stringify({ suspended: true }) });
