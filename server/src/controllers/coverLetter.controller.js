@@ -154,7 +154,8 @@ async function runAI({ req, res, next, feature, application, letter, prompt, sys
                     aiConfig, started, providerStatus: error.providerStatus, providerStage: error.providerStage });
                 if (!released) await recordLateUsage(reservation, error.usage || observedUsage);
                 if (released) logAIEvent({ requestId: reservation.requestId, feature, status: 'failed', durationMs: Date.now() - started,
-                    usage: error.usage || observedUsage, errorCode: error.code, providerStatus: error.providerStatus, providerStage: error.providerStage });
+                    usage: error.usage || observedUsage, errorCode: error.code, providerStatus: error.providerStatus, providerStage: error.providerStage,
+                    providerReason: error.providerReason, providerIssue: error.providerIssue });
             }
             catch (releaseError) { return next(releaseError); }
         }
