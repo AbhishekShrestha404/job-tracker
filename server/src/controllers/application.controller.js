@@ -94,9 +94,11 @@ export async function getApplications(req, res, next) {
             filter.status = status;
         }
 
-        if (search) {
-            const rx = new RegExp(escapeRegex(search), 'i');
-            filter.$or = [{ company: rx }, { role: rx }];
+        if (search !== undefined && (typeof search !== 'string' || search.length > 200))
+            return res.status(400).json({ message: 'Search must be at most 200 characters' });
+        if (search?.trim()) {
+            const rx = new RegExp(escapeRegex(search.trim()), 'i');
+            filter.$or = [{ company: rx }, { role: rx }, { location: rx }, { notes: rx }];
         }
 
         const applications = await Application.find(filter).sort({

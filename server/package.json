@@ -7,7 +7,8 @@
     "db:init-ai": "node scripts/init-ai-foundation.js",
     "db:init-ai-eligibility": "node scripts/init-ai-eligibility.js",
     "ai:report": "node scripts/ai-report.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js && vitest run",
+    "test:vitest": "vitest run",
     "dev": "nodemon src/index.js",
     "start": "node src/index.js"
   },
@@ -40,6 +41,7 @@
     "resend": "^6.41.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "vitest": "^4.1.12"
   }
 }

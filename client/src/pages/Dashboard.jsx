@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import Navbar from '../components/Navbar';
 import Board from '../components/Board';
@@ -17,6 +18,9 @@ const groupByStatus = (apps) => {
 };
 
 export default function Dashboard() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const linkedApplicationId = useRef(location.state?.applicationId);
     const [columns, setColumns] = useState(() => groupByStatus([]));
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -49,13 +53,19 @@ export default function Dashboard() {
         try {
             const { data } = await api.get('/applications');
             setColumns(groupByStatus(data.applications));
+            if (linkedApplicationId.current) {
+                const application = data.applications.find((item) => item._id === linkedApplicationId.current);
+                if (application) setSelected(application);
+                linkedApplicationId.current = null;
+                navigate('/app', { replace: true, state: null });
+            }
             setError('');
         } catch {
             setError('Could not load applications');
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [navigate]);
 
     useEffect(() => {
         load();

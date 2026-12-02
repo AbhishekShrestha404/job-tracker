@@ -95,7 +95,7 @@ AI requests emit JSON log records with request ID, feature, status, duration, to
 
 ### Checks
 
-Run `npm test` in `server`, then `npm run build`, `npm run lint`, and `npm run test:e2e` in `client`. Server tests use Node's built-in test runner; browser tests use Playwright and a mock API. No real Gemini key or production database is needed. Database-backed integration and live provider smoke tests require a separate test database and test provider project; never point destructive tests at production. Google sign in and email delivery also need a configured test environment for live end-to-end checks.
+Run `npm test` in `server`, then `npm run build`, `npm run lint`, and `npm run test:e2e` in `client`. Server tests use Node's built-in test runner and Vitest; browser tests use Playwright and a mock API. No real Gemini key or production database is needed. Database-backed integration and live provider smoke tests require a separate test database and test provider project; never point destructive tests at production. Google sign in and email delivery also need a configured test environment for live end-to-end checks.
 
 ## Known limitations and next steps
 - Google sign in and password recovery require external provider configuration.
