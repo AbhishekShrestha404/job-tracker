@@ -45,6 +45,9 @@
 .auth-form button.auth-submit { min-height: 46px; margin-top: 3px; border: 1px solid #f46b45; border-radius: 0; background: #f46b45; color: #242b31; font: 800 .91rem 'Helvetica Neue', Helvetica, Arial, sans-serif; cursor: pointer; }
 .auth-form button.auth-submit:hover { background: #ff8865; }
 .auth-form button.auth-submit:disabled { opacity: .55; cursor: wait; }
+.auth-code-actions { display: flex; justify-content: space-between; gap: 12px; }
+.auth-code-actions button { padding: 4px 0; border: 0; background: none; color: #8e3218; font: 700 .82rem 'Helvetica Neue', Helvetica, Arial, sans-serif; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.auth-code-actions button:disabled { opacity: .5; cursor: wait; }
 .auth-form-error { margin: 0; padding: 11px 13px; border-left: 3px solid #b44322; background: #ffebe5; color: #7c2b13; font-size: .85rem; line-height: 1.5; }
 .auth-switch { margin: 22px 0 0; color: #5c686e; font-size: .88rem; text-align: center; }
 .auth-switch a, .auth-legal-links a { color: #8e3218; font-weight: 750; text-decoration: underline; text-underline-offset: 2px; }

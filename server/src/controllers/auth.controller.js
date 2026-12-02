@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import nodemailer from 'nodemailer';
 import User from '../models/User.js';
+import PendingRegistration from '../models/PendingRegistration.js';
 import Application from '../models/Application.js';
 import CareerProfile from '../models/CareerProfile.js';
 import CoverLetter from '../models/CoverLetter.js';
@@ -15,7 +16,7 @@ import Resume from '../models/Resume.js';
 import { deleteResumeFile } from '../services/resumeStorage.js';
 import { clearSession, createSession } from '../auth/session.js';
 import { canonicalEmail, disposableEmail, normalizeEmail } from '../services/emailEligibility.js';
-import { sendVerificationEmail, verificationDigest, verificationEmailConfigured } from '../services/emailVerification.js';
+import { sendVerificationEmail, verificationDigest, verificationEmailConfigured, registrationCode, registrationCodeDigest, sendRegistrationCode } from '../services/emailVerification.js';
 
 const googleClient = new OAuth2Client();
 const publicUser = (user) => ({
@@ -50,21 +51,94 @@ function googleAvatarUrl(picture) {
     } catch { return null; }
 }
 
+async function issueRegistrationCode({ email, name, passwordHash, registrationToken = randomBytes(32).toString('hex') }) {
+    const code = registrationCode();
+    const canonical = canonicalEmail(email);
+    const codeHash = registrationCodeDigest(canonical, code);
+    const now = new Date();
+    try {
+        await PendingRegistration.findOneAndUpdate({ canonicalEmail: canonical,
+            status: 'pending', sentAt: { $lte: new Date(now.getTime() - 60000) } },
+        { $set: { email, name, passwordHash, codeHash, resendTokenHash: verificationDigest(registrationToken), attemptsLeft: 5, sentAt: now,
+            expiresAt: new Date(now.getTime() + 10 * 60000), status: 'pending' } },
+        { upsert: true, new: true, runValidators: true });
+    } catch (error) {
+        if (error.code === 11000) return { status: 429, message: 'Wait a minute before requesting another code' };
+        throw error;
+    }
+    if (!await sendRegistrationCode(email, code)) {
+        await PendingRegistration.deleteOne({ canonicalEmail: canonical, codeHash });
+        return { status: 503, message: 'Verification code could not be sent. Please try again later.' };
+    }
+    return { status: 202, message: 'Verification code sent. Enter it within 10 minutes.', registrationToken };
+}
+
 export async function register(req, res, next) {
     try {
         const { name, email, password } = req.body;
         const normalized = normalizeEmail(email);
         if (!/^\S+@\S+\.\S+$/.test(normalized)) return res.status(400).json({ message: 'Enter a valid email address' });
+        if (typeof name !== 'string' || !name.trim() || name.trim().length > 50 ||
+            typeof password !== 'string' || password.length < 8 || password.length > 128)
+            return res.status(400).json({ message: 'Name and password of 8 to 128 characters are required' });
         if (disposableEmail(normalized)) return res.status(400).json({ message: 'Use a permanent email address' });
         if (await User.findOne({ $or: [{ email: normalized }, { canonicalEmail: canonicalEmail(normalized) }] }))
             return res.status(409).json({ message: 'An account with this email already exists' });
-        const user = await User.create({ name, email: normalized, password });
-        const verificationEmailSent = await sendVerificationEmail(user);
-        createSession(res, user);
-        res.status(201).json({ user: publicUser(user), verificationEmailSent });
+        if (!verificationEmailConfigured())
+            return res.status(503).json({ message: 'Email verification is not configured yet. Please try again later.' });
+        const result = await issueRegistrationCode({ email: normalized, name: name.trim(), passwordHash: await bcrypt.hash(password, 12) });
+        res.status(result.status).json(result);
     } catch (err) {
         next(err);
     }
+}
+
+export async function resendRegistrationCode(req, res, next) {
+    try {
+        const email = normalizeEmail(req.body?.email);
+        if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ message: 'Enter a valid email address' });
+        if (!verificationEmailConfigured())
+            return res.status(503).json({ message: 'Email verification is not configured yet. Please try again later.' });
+        const registrationToken = req.body?.registrationToken;
+        if (typeof registrationToken !== 'string' || !/^[a-f0-9]{64}$/.test(registrationToken))
+            return res.status(400).json({ message: 'Start registration again to get a code' });
+        const pending = await PendingRegistration.findOne({ canonicalEmail: canonicalEmail(email),
+            resendTokenHash: verificationDigest(registrationToken), status: 'pending' }).select('+passwordHash');
+        if (!pending) return res.status(400).json({ message: 'Start registration again to get a code' });
+        const result = await issueRegistrationCode({ email: pending.email, name: pending.name,
+            passwordHash: pending.passwordHash, registrationToken });
+        res.status(result.status).json(result);
+    } catch (error) { next(error); }
+}
+
+export async function verifyRegistration(req, res, next) {
+    try {
+        const email = normalizeEmail(req.body?.email);
+        const code = req.body?.code;
+        if (!/^\S+@\S+\.\S+$/.test(email) || typeof code !== 'string' || !/^\d{6}$/.test(code))
+            return res.status(400).json({ message: 'Enter the six-digit code sent to your email' });
+        const canonical = canonicalEmail(email);
+        const pending = await PendingRegistration.findOneAndUpdate({ canonicalEmail: canonical,
+            codeHash: registrationCodeDigest(canonical, code), status: 'pending',
+            expiresAt: { $gt: new Date() }, attemptsLeft: { $gt: 0 } },
+        { $set: { status: 'claiming' } }, { new: true }).select('+passwordHash');
+        if (!pending) {
+            await PendingRegistration.updateOne({ canonicalEmail: canonical, status: 'pending',
+                expiresAt: { $gt: new Date() }, attemptsLeft: { $gt: 0 } }, { $inc: { attemptsLeft: -1 } });
+            return res.status(400).json({ message: 'Code is invalid, expired, or has too many attempts' });
+        }
+        let user;
+        try {
+            user = await User.create({ name: pending.name, email: pending.email,
+                password: pending.passwordHash, passwordAlreadyHashed: true, emailVerifiedAt: new Date() });
+        } catch (error) {
+            await PendingRegistration.updateOne({ _id: pending._id, status: 'claiming' }, { $set: { status: 'pending' } });
+            if (error.code === 11000) return res.status(409).json({ message: 'An account with this email already exists' });
+            throw error;
+        }
+        await PendingRegistration.deleteOne({ _id: pending._id }).catch(() => {});
+        sendAuthResponse(res, 201, user);
+    } catch (error) { next(error); }
 }
 
 export async function login(req, res, next) {

@@ -56,7 +56,12 @@ userSchema.pre('save', async function () {
         this.canonicalEmail = canonicalEmail(this.email);
     }
     if (!this.isModified('password')) return;
+    if (this.$locals.passwordAlreadyHashed) return;
     this.password = await bcrypt.hash(this.password, 12);
+});
+
+userSchema.virtual('passwordAlreadyHashed').set(function (value) {
+    this.$locals.passwordAlreadyHashed = value === true;
 });
 
 // Compare a login attempt with the stored hash

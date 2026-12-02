@@ -28,8 +28,12 @@ export function AuthProvider({ children }) {
 
     const register = async (name, email, password, turnstileToken) => {
         const { data } = await api.post('/auth/register', { name, email, password, turnstileToken });
-        handleAuth(data);
         return data;
+    };
+
+    const verifyRegistration = async (email, code) => {
+        const { data } = await api.post('/auth/register/verify', { email, code });
+        handleAuth(data);
     };
 
     const googleLogin = async (credential, turnstileToken) => {
@@ -73,7 +77,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, googleLogin, refreshUser, logout, updateProfile, updateAvatar, deleteAvatar, changePassword, deleteAccount }}>
+        <AuthContext.Provider value={{ user, loading, login, register, verifyRegistration, googleLogin, refreshUser, logout, updateProfile, updateAvatar, deleteAvatar, changePassword, deleteAccount }}>
             {children}
         </AuthContext.Provider>
     );

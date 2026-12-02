@@ -84,12 +84,10 @@ test('authentication, validation, and ownership boundaries', async (t) => {
     const register = await request('/api/auth/register', {
         method: 'POST', body: JSON.stringify({ name: 'Test User', email: account.email, password: 'password123' }),
     });
-    assert.equal(register.status, 201);
-    const cookie = register.headers.get('set-cookie');
-    assert.match(cookie, /jt_session=/);
-    assert.match(cookie, /httponly/i);
-    assert.equal((await register.json()).token, undefined);
-    const session = cookie.split(';')[0];
+    assert.equal(register.status, 503);
+    assert.match((await register.json()).message, /not configured/);
+    assert.equal(register.headers.get('set-cookie'), null);
+    const session = `jt_session=${jwt.sign({ id: account._id, ver: 0 }, process.env.JWT_SECRET)}`;
 
     const me = await request('/api/auth/me', { headers: { Cookie: session } });
     assert.equal(me.status, 200);

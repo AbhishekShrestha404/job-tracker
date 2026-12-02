@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function mockApi(page) {
-  const state = { signedIn: false, applications: [], resumes: [], coverLetters: [], versions: {}, credits: 10, aiEnabled: false, usageUnavailable: false, consent: null };
+  const state = { signedIn: false, pendingEmail: null, applications: [], resumes: [], coverLetters: [], versions: {}, credits: 10, aiEnabled: false, usageUnavailable: false, consent: null };
   const user = { id: 'user-1', name: 'Test User', email: 'test@example.com', provider: 'password' };
   const reply = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 
@@ -20,9 +20,16 @@ async function mockApi(page) {
       return reply(route, 200, { user });
     }
     if (path === '/api/auth/register' && method === 'POST') {
-      state.signedIn = true;
+      state.pendingEmail = body.email;
+      return reply(route, 202, { message: 'Verification code sent', registrationToken: 'a'.repeat(64) });
+    }
+    if (path === '/api/auth/register/verify' && method === 'POST') {
+      if (body.email !== state.pendingEmail || body.code !== '123456') return reply(route, 400, { message: 'Code is invalid' });
+      state.signedIn = true; user.email = body.email; user.emailVerified = true;
       return reply(route, 201, { user });
     }
+    if (path === '/api/auth/register/resend' && method === 'POST')
+      return reply(route, 202, { message: 'Verification code sent' });
     if (path === '/api/auth/forgot-password' && method === 'POST')
       return reply(route, 200, { message: 'If this email has a password account, a reset link has been sent.' });
     if (path === '/api/auth/reset-password' && method === 'POST')
@@ -171,6 +178,28 @@ test('guest sees the landing page and reaches registration', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('manual signup waits for a matching email code and has no resume field', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.goto('/register');
+  await expect(page.getByLabel(/Resume/)).toHaveCount(0);
+  await page.getByLabel('First name').fill('Test');
+  await page.getByLabel('Last name').fill('User');
+  await page.getByLabel('Email address').fill('test@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByLabel('Confirm password').fill('password123');
+  await page.getByRole('button', { name: 'Send verification code' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  expect(state.signedIn).toBe(false);
+  await page.getByLabel('Verification code').fill('000000');
+  await page.getByRole('button', { name: 'Verify and create account' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Code is invalid');
+  expect(state.signedIn).toBe(false);
+  await page.getByLabel('Verification code').fill('123456');
+  await page.getByRole('button', { name: 'Verify and create account' }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  expect(state.signedIn).toBe(true);
 });
 
 test('user creates, moves, searches, edits, and deletes an application', async ({ page }) => {
