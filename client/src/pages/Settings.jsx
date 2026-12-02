@@ -14,6 +14,7 @@ export default function Settings() {
     const [deletePassword, setDeletePassword] = useState('');
     const [googleCredential, setGoogleCredential] = useState('');
     const [deleteMessage, setDeleteMessage] = useState('');
+    const initials = user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 
     const saveProfile = async (event) => {
         event.preventDefault();
@@ -56,18 +57,25 @@ export default function Settings() {
         <section className="settings-section">
             <h3>Profile</h3>
             <p>Signed in as {user.email} using {user.provider === 'google' ? 'Google' : 'email and password'}.</p>
-            <div><label htmlFor="account-picture">Profile picture (optional, PNG/JPEG/WebP, up to 1 MB)</label><input id="account-picture" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={async (event) => {
+            <div className="settings-picture">
+                <span className="settings-picture-preview" aria-hidden="true"><span>{initials}</span>{user.avatarUrl && <img src={user.avatarUrl} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}</span>
+                <div className="settings-picture-details"><strong>Profile picture</strong><p>PNG, JPEG, or WebP · up to 1 MB</p><div className="settings-picture-actions">
+                    <label className="settings-picture-upload" htmlFor="account-picture" aria-disabled={busy}>Upload photo</label>
+                    {user.avatarUrl && <button className="settings-picture-remove" type="button" disabled={busy} onClick={async () => {
+                        setBusy(true); setProfileMessage('');
+                        try { await deleteAvatar(); setProfileMessage('Profile picture removed.'); }
+                        catch (err) { setProfileMessage(err.response?.data?.message || 'Could not remove picture.'); }
+                        finally { setBusy(false); }
+                    }}>Remove</button>}
+                </div></div>
+                <input id="account-picture" className="settings-picture-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={async (event) => {
                 const file = event.target.files?.[0]; if (!file) return;
                 setBusy(true); setProfileMessage('');
                 try { await updateAvatar(file); setProfileMessage('Profile picture updated.'); }
                 catch (err) { setProfileMessage(err.response?.data?.message || 'Could not upload picture.'); }
                 finally { setBusy(false); event.target.value = ''; }
-            }} />{user.avatarUrl && <button type="button" disabled={busy} onClick={async () => {
-                setBusy(true); setProfileMessage('');
-                try { await deleteAvatar(); setProfileMessage('Profile picture removed.'); }
-                catch (err) { setProfileMessage(err.response?.data?.message || 'Could not remove picture.'); }
-                finally { setBusy(false); }
-            }}>Remove picture</button>}</div>
+            }} />
+            </div>
             <form onSubmit={saveProfile}>
                 <label htmlFor="account-name">Name</label>
                 <input id="account-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={50} required />
