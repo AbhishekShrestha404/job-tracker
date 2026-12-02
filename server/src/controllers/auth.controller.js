@@ -14,12 +14,16 @@ import AIRequest from '../models/AIRequest.js';
 import Resume from '../models/Resume.js';
 import { deleteResumeFile } from '../services/resumeStorage.js';
 import { clearSession, createSession } from '../auth/session.js';
+import { canonicalEmail, disposableEmail, normalizeEmail } from '../services/emailEligibility.js';
+import { sendVerificationEmail, verificationDigest } from '../services/emailVerification.js';
 
 const googleClient = new OAuth2Client();
 const publicUser = (user) => ({
     id: user._id,
     name: user.name,
     email: user.email,
+    emailVerified: Boolean(user.emailVerifiedAt),
+    aiAccessSuspended: Boolean(user.aiAccessSuspendedAt),
     provider: user.provider || 'password',
     avatarUrl: user.avatarHidden ? null : user.hasAvatar ? `/api/auth/avatar?v=${new Date(user.updatedAt || Date.now()).getTime()}` : user.avatarUrl || null,
 });
@@ -49,8 +53,15 @@ function googleAvatarUrl(picture) {
 export async function register(req, res, next) {
     try {
         const { name, email, password } = req.body;
-        const user = await User.create({ name, email, password });
-        sendAuthResponse(res, 201, user);
+        const normalized = normalizeEmail(email);
+        if (!/^\S+@\S+\.\S+$/.test(normalized)) return res.status(400).json({ message: 'Enter a valid email address' });
+        if (disposableEmail(normalized)) return res.status(400).json({ message: 'Use a permanent email address' });
+        if (await User.findOne({ $or: [{ email: normalized }, { canonicalEmail: canonicalEmail(normalized) }] }))
+            return res.status(409).json({ message: 'An account with this email already exists' });
+        const user = await User.create({ name, email: normalized, password });
+        const verificationEmailSent = await sendVerificationEmail(user);
+        createSession(res, user);
+        res.status(201).json({ user: publicUser(user), verificationEmailSent });
     } catch (err) {
         next(err);
     }
@@ -65,7 +76,7 @@ export async function login(req, res, next) {
         }
 
         // password has select:false, so ask for it explicitly
-        const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password +googleId');
+        const user = await User.findOne({ email: normalizeEmail(email) }).select('+password +googleId');
 
         if (!user || !(await user.matchPassword(password))) {
             // same message for both cases, so attackers can't tell which emails exist
@@ -135,11 +146,12 @@ export async function googleLogin(req, res, next) {
         if (!payload?.sub || !payload.email || payload.email_verified !== true)
             return res.status(401).json({ message: 'A verified Google email is required' });
 
-        const email = payload.email.toLowerCase();
+        const email = normalizeEmail(payload.email);
+        if (disposableEmail(email)) return res.status(400).json({ message: 'Use a permanent email address' });
         const avatarUrl = googleAvatarUrl(payload.picture);
         let user = await User.findOne({ googleId: payload.sub }).select('+googleId');
         if (!user) {
-            const existing = await User.findOne({ email }).select('+googleId');
+            const existing = await User.findOne({ $or: [{ email }, { canonicalEmail: canonicalEmail(email) }] }).select('+googleId');
             if (existing) {
                 return res.status(409).json({ message: 'An account with this email already exists. Sign in using its original method.' });
             }
@@ -147,17 +159,50 @@ export async function googleLogin(req, res, next) {
                 googleId: payload.sub,
                 provider: 'google',
                 email,
+                emailVerifiedAt: new Date(),
                 name: (payload.name || email.split('@')[0]).slice(0, 50),
                 avatarUrl,
             });
-        } else if (avatarUrl && user.avatarUrl !== avatarUrl) {
-            await User.updateOne({ _id: user._id }, { $set: { avatarUrl } });
-            user.avatarUrl = avatarUrl;
+        } else {
+            if (user.email !== email) return res.status(409).json({ message: 'Google account email changed. Contact support.' });
+            const updates = { emailVerifiedAt: new Date() };
+            if (avatarUrl) updates.avatarUrl = avatarUrl;
+            await User.updateOne({ _id: user._id }, { $set: updates });
+            Object.assign(user, updates);
         }
         sendAuthResponse(res, 200, user);
     } catch (err) {
         next(err);
     }
+}
+
+export async function resendVerification(req, res, next) {
+    try {
+        if (req.user.emailVerifiedAt) return res.json({ message: 'Email is already verified' });
+        if (disposableEmail(req.user.email)) return res.status(400).json({ message: 'Use a permanent email address' });
+        const user = await User.findById(req.user._id).select('+emailVerificationSentAt');
+        if (user.emailVerificationSentAt && Date.now() - user.emailVerificationSentAt.getTime() < 60000)
+            return res.status(429).json({ message: 'Wait a minute before requesting another email' });
+        const sent = await sendVerificationEmail(user);
+        if (!sent) return res.status(503).json({ message: 'Verification email is temporarily unavailable' });
+        res.json({ message: 'Verification email sent' });
+    } catch (error) { next(error); }
+}
+
+export async function confirmVerification(req, res, next) {
+    try {
+        const token = req.body?.token;
+        if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token))
+            return res.status(400).json({ message: 'Verification link is invalid' });
+        const user = await User.findOneAndUpdate({
+            emailVerificationToken: verificationDigest(token),
+            emailVerificationExpires: { $gt: new Date() }, emailVerifiedAt: null,
+        }, { $set: { emailVerifiedAt: new Date() }, $unset: {
+            emailVerificationToken: 1, emailVerificationExpires: 1, emailVerificationSentAt: 1,
+        } }, { new: true });
+        if (!user) return res.status(400).json({ message: 'Verification link is invalid or expired' });
+        res.json({ message: 'Email verified' });
+    } catch (error) { next(error); }
 }
 
 export async function forgotPassword(req, res, next) {

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import CreditBalance from '../models/CreditBalance.js';
@@ -30,6 +30,7 @@ export function readUsageConfig(env = process.env) {
         regenerationCost: limit(env.AI_REGENERATION_CREDIT_COST, 1, 'AI_REGENERATION_CREDIT_COST'),
         maxConcurrent: limit(env.AI_MAX_CONCURRENT_REQUESTS_PER_USER, 1, 'AI_MAX_CONCURRENT_REQUESTS_PER_USER'),
         userPerMinute: limit(env.AI_USER_REQUESTS_PER_MINUTE, 3, 'AI_USER_REQUESTS_PER_MINUTE'),
+        ipPerMinute: limit(env.AI_IP_REQUESTS_PER_MINUTE, 6, 'AI_IP_REQUESTS_PER_MINUTE'),
         globalPerMinute: limit(env.AI_GLOBAL_REQUESTS_PER_MINUTE, 10, 'AI_GLOBAL_REQUESTS_PER_MINUTE'),
         globalPerDay: limit(env.AI_GLOBAL_REQUESTS_PER_DAY, 200, 'AI_GLOBAL_REQUESTS_PER_DAY'),
         globalTokensPerDay: limit(env.AI_GLOBAL_TOKENS_PER_DAY, 100000, 'AI_GLOBAL_TOKENS_PER_DAY'),
@@ -107,12 +108,14 @@ export async function findIdempotentRequest(userId, key, payloadHash) {
     return existing;
 }
 
-export async function reserveAIRequest({ userId, key, payloadHash, feature, applicationId, coverLetterId, baseVersion, aiConfig, usageConfig = readUsageConfig(), now = new Date() }) {
+export async function reserveAIRequest({ userId, ip, key, payloadHash, feature, applicationId, coverLetterId, baseVersion, aiConfig, usageConfig = readUsageConfig(), now = new Date() }) {
     await recoverAbandonedRequests(usageConfig, now);
     const existing = await findIdempotentRequest(userId, key, payloadHash);
     if (existing) return { existing };
     const { start, end } = creditPeriod(now);
     const { minuteKey, userMinuteKey, dayKey } = quotaKeys(now, userId);
+    const ipHash = ip ? createHmac('sha256', process.env.JWT_SECRET).update(ip).digest('hex').slice(0, 32) : null;
+    const ipMinuteKey = ipHash ? `ip:${ipHash}:minute:${now.toISOString().slice(0, 16)}` : null;
     const cost = feature === 'regeneration' ? usageConfig.regenerationCost : usageConfig.generationCost;
     const tokenBudget = aiConfig.maxInputTokens + aiConfig.maxOutputTokens;
     if (tokenBudget > usageConfig.globalTokensPerDay) throw new UsageError('QUOTA', 'AI token capacity is unavailable', 429);
@@ -120,7 +123,7 @@ export async function reserveAIRequest({ userId, key, payloadHash, feature, appl
     try {
         const request = await transaction(async (session) => {
             await currentBalance(userId, usageConfig, session, now);
-            const gate = await User.updateOne({ _id: userId,
+            const gate = await User.updateOne({ _id: userId, emailVerifiedAt: { $ne: null }, aiAccessSuspendedAt: null,
                 $expr: { $lt: [{ $ifNull: ['$aiActiveRequests', 0] }, usageConfig.maxConcurrent] } },
             { $inc: { aiActiveRequests: 1 } }, { session });
             if (!gate.matchedCount) throw new UsageError('CONCURRENT', 'Another AI request is still running');
@@ -130,9 +133,11 @@ export async function reserveAIRequest({ userId, key, payloadHash, feature, appl
             if (!balance.matchedCount) throw new UsageError('NO_CREDITS', 'Not enough credits. Credits renew next month');
             await ensureQuota(minuteKey, new Date(now.getTime() + 2 * 86400000), session);
             await ensureQuota(userMinuteKey, new Date(now.getTime() + 2 * 86400000), session);
+            if (ipMinuteKey) await ensureQuota(ipMinuteKey, new Date(now.getTime() + 2 * 86400000), session);
             await ensureQuota(dayKey, new Date(now.getTime() + 3 * 86400000), session);
             await incrementRequestQuota(minuteKey, usageConfig.globalPerMinute, session);
             await incrementRequestQuota(userMinuteKey, usageConfig.userPerMinute, session);
+            if (ipMinuteKey) await incrementRequestQuota(ipMinuteKey, usageConfig.ipPerMinute, session);
             await incrementRequestQuota(dayKey, usageConfig.globalPerDay, session);
             const tokens = await AIQuota.updateOne({ key: dayKey,
                 $expr: { $lte: [{ $add: ['$spentTokens', '$reservedTokens', tokenBudget] }, usageConfig.globalTokensPerDay] } },

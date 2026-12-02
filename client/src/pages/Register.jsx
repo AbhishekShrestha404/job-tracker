@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import GoogleSignIn from '../components/GoogleSignIn';
+import Turnstile from '../components/Turnstile';
 import api from '../api/client';
 
 export default function Register() {
@@ -13,6 +14,9 @@ export default function Register() {
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [resume, setResume] = useState(null);
+    const [turnstileToken, setTurnstileToken] = useState('');
+    const [challengeKey, setChallengeKey] = useState(0);
+    const challengeRequired = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY);
 
     if (loading) return <p className="center">Loading...</p>;
     if (user) return <Navigate to="/app" replace />;
@@ -38,14 +42,15 @@ export default function Register() {
         setError('');
         setSubmitting(true);
         try {
-            await register(`${firstName} ${lastName}`, form.email.trim(), form.password);
+            await register(`${firstName} ${lastName}`, form.email.trim(), form.password, turnstileToken);
             if (resume) {
                 const data = new FormData(); data.append('file', resume);
                 try { await api.post('/resumes', data); }
                 catch { navigate('/app/documents', { replace: true, state: { uploadError: true } }); return; }
             }
-            navigate(resume ? '/app/documents' : '/app', { replace: true });
+            navigate(resume ? '/app/documents' : '/app/settings', { replace: true });
         } catch (err) {
+            setTurnstileToken(''); setChallengeKey((key) => key + 1);
             setError(err.response?.data?.message || 'Could not create your account. Please try again.');
         } finally {
             setSubmitting(false);
@@ -53,9 +58,10 @@ export default function Register() {
     };
 
     const handleGoogle = async (credential) => {
+        if (challengeRequired && !turnstileToken) { setError('Complete the security check first.'); return; }
         setError('');
         try {
-            await googleLogin(credential);
+            await googleLogin(credential, turnstileToken);
             if (resume) {
                 const data = new FormData(); data.append('file', resume);
                 try { await api.post('/resumes', data); }
@@ -63,6 +69,7 @@ export default function Register() {
             }
             navigate(resume ? '/app/documents' : '/app', { replace: true });
         } catch (err) {
+            setTurnstileToken(''); setChallengeKey((key) => key + 1);
             setError(err.response?.data?.message || 'Google sign in failed. Please try again.');
         }
     };
@@ -82,7 +89,8 @@ export default function Register() {
                 </div>
                 <div className="auth-field"><label htmlFor="register-confirm-password">Confirm password</label><input id="register-confirm-password" type={showPassword ? 'text' : 'password'} name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={handleChange} minLength={8} required /></div>
                 <div className="auth-field"><label htmlFor="register-resume">Resume (optional, PDF or DOCX, up to 5 MB)</label><input id="register-resume" type="file" accept=".pdf,.docx" onChange={(event) => setResume(event.target.files?.[0] || null)} /></div>
-                <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? 'Creating account…' : 'Create account'}</button>
+                <Turnstile onToken={setTurnstileToken} resetKey={challengeKey} />
+                <button className="auth-submit" type="submit" disabled={submitting || (challengeRequired && !turnstileToken)}>{submitting ? 'Creating account…' : 'Create account'}</button>
             </form>
             {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="auth-social"><span>or</span><GoogleSignIn text="signup_with" onCredential={handleGoogle} onError={setError} /></div>}
             <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>

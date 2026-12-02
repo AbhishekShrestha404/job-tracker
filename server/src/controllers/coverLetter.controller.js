@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import Application from '../models/Application.js';
+import User from '../models/User.js';
 import Resume from '../models/Resume.js';
 import CoverLetter from '../models/CoverLetter.js';
 import CoverLetterVersion from '../models/CoverLetterVersion.js';
@@ -9,6 +10,7 @@ import { buildCoverLetterPrompt, buildRegenerationPrompt, coverLetterOptions, co
 import { UsageError, completeAIRequest, failAIRequest, findIdempotentRequest, getCreditUsage, readUsageConfig, reserveAIRequest, recordLateUsage } from '../services/aiCredits.js';
 import { logAIEvent } from '../services/aiTelemetry.js';
 import { AI_POLICY_VERSION } from '../services/aiPolicy.js';
+import { aiAllowed } from '../middleware/aiAccess.js';
 import PDFDocument from 'pdfkit';
 import { createRequire } from 'node:module';
 
@@ -130,7 +132,7 @@ async function runAI({ req, res, next, feature, application, letter, prompt, sys
             throw new UsageError('CONFIGURATION', 'AI reservation timeout is too short', 503);
         const key = requestKey(req);
         const hash = payloadHash(feature, letter?._id || application._id, hashData);
-        const reserved = await reserveAIRequest({ userId: req.user._id, key, payloadHash: hash, feature,
+        const reserved = await reserveAIRequest({ userId: req.user._id, ip: req.ip, key, payloadHash: hash, feature,
             applicationId: application._id, coverLetterId: letter?._id, baseVersion, aiConfig, usageConfig });
         if (reserved.existing) return res.json(resultResponse(reserved.existing));
         reservation = reserved.request;
@@ -139,6 +141,8 @@ async function runAI({ req, res, next, feature, application, letter, prompt, sys
         if (typeof content !== 'string' || !content.trim() || content.length > 15000)
             throw new AIServiceError('EMPTY_RESPONSE', 'Invalid AI response');
         if (process.env.AI_ENABLED !== 'true') throw new UsageError('DISABLED', 'Cover letter generation is unavailable', 503);
+        const currentUser = await User.findById(req.user._id);
+        if (!aiAllowed(currentUser)) throw new UsageError('ACCESS_DENIED', 'AI access is unavailable for this account', 403);
         const result = await completeAIRequest(reservation, { content: content.trim(), usage, aiConfig, started,
             persist: (session) => persist(session, content.trim(), preferences, details) });
         logAIEvent({ requestId: reservation.requestId, feature, status: 'success', durationMs: Date.now() - started, usage });

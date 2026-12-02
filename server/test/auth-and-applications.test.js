@@ -27,6 +27,7 @@ test('authentication, validation, and ownership boundaries', async (t) => {
     const originals = {
         create: User.create,
         findById: User.findById,
+        findByIdAndUpdate: User.findByIdAndUpdate,
         findOneUser: User.findOne,
         findOne: Application.findOne,
         createApplication: Application.create,
@@ -46,6 +47,7 @@ test('authentication, validation, and ownership boundaries', async (t) => {
     t.after(() => {
         User.create = originals.create;
         User.findById = originals.findById;
+        User.findByIdAndUpdate = originals.findByIdAndUpdate;
         User.findOne = originals.findOneUser;
         Application.findOne = originals.findOne;
         Application.create = originals.createApplication;
@@ -68,6 +70,7 @@ test('authentication, validation, and ownership boundaries', async (t) => {
         name: 'Test User', email: 'test@example.com', provider: 'password', sessionVersion: 0,
     };
     User.create = async () => account;
+    User.findOne = async () => null;
     User.findById = async () => account;
     const request = (path, options = {}) => fetch(`${base}${path}`, {
         ...options,
@@ -91,6 +94,23 @@ test('authentication, validation, and ownership boundaries', async (t) => {
     const me = await request('/api/auth/me', { headers: { Cookie: session } });
     assert.equal(me.status, 200);
     assert.equal((await me.json()).user.email, account.email);
+
+    const suspendPath = '/api/admin/users/507f1f77bcf86cd799439013/ai-access';
+    const forbiddenAdmin = await request(suspendPath, { method: 'PATCH', headers: { Cookie: session }, body: JSON.stringify({ suspended: true }) });
+    assert.equal(forbiddenAdmin.status, 403);
+    process.env.AI_ADMIN_USER_IDS = account._id;
+    let adminUpdate;
+    User.findByIdAndUpdate = async (id, update) => {
+        adminUpdate = { id, update };
+        return { _id: id, aiAccessSuspendedAt: update.$set.aiAccessSuspendedAt };
+    };
+    const suspended = await request(suspendPath, { method: 'PATCH', headers: { Cookie: session }, body: JSON.stringify({ suspended: true }) });
+    assert.equal(suspended.status, 200);
+    assert.ok(adminUpdate.update.$set.aiAccessSuspendedAt instanceof Date);
+    assert.equal((await suspended.json()).suspended, true);
+    const restored = await request(suspendPath, { method: 'PATCH', headers: { Cookie: session }, body: JSON.stringify({ suspended: false }) });
+    assert.equal((await restored.json()).suspended, false);
+    delete process.env.AI_ADMIN_USER_IDS;
 
     const noSession = await request('/api/applications');
     assert.equal(noSession.status, 401);

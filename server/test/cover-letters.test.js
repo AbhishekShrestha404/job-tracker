@@ -56,7 +56,7 @@ test('prompt includes grounded data and defaults while omitting absent optional 
 
 test('calendar-month credit periods and configuration', () => {
     assert.equal(aiAllowed({ _id: userId }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' }), false);
-    assert.equal(aiAllowed({ _id: userId }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key', AI_ALLOWED_USER_IDS: userId }), true);
+    assert.equal(aiAllowed({ _id: userId, email: 'a@example.com', emailVerifiedAt: new Date() }, { AI_ENABLED: 'true', GEMINI_API_KEY: 'test-key', AI_ALLOWED_USER_IDS: userId }), true);
     const december = creditPeriod(new Date('2026-12-31T23:59:59Z'));
     assert.equal(december.start.toISOString(), '2026-12-01T00:00:00.000Z');
     assert.equal(december.end.toISOString(), '2027-01-01T00:00:00.000Z');
@@ -105,7 +105,7 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
         GeminiProvider.prototype.generate = originals.generate;
         delete process.env.AI_ENABLED; delete process.env.GEMINI_API_KEY; delete process.env.AI_ALLOWED_USER_IDS;
     });
-    const account = { _id: userId, name: 'Applicant', email: 'a@example.com', sessionVersion: 0,
+    const account = { _id: userId, name: 'Applicant', email: 'a@example.com', emailVerifiedAt: new Date(), sessionVersion: 0,
         aiPolicyConsent: { version: AI_POLICY_VERSION, acceptedAt: new Date() } };
     const job = { _id: jobId, user: userId, role: 'Engineer', company: 'Acme', jobUrl: 'https://example.com/job' };
     let letter = null;
@@ -238,6 +238,10 @@ test('generation, editing, deletion, errors and ownership', async (t) => {
     assert.equal(versions[0].creationType, 'generated');
     assert.equal(logs[0].totalTokens, 150);
     assert.equal(transactions.filter((item) => item.transactionType === 'consume').length, 1);
+    assert.ok([...quotas.keys()].some((key) => /^ip:[a-f0-9]{32}:minute:/.test(key)));
+    process.env.AI_IP_REQUESTS_PER_MINUTE = '1';
+    assert.equal((await request(`/applications/${jobId}/cover-letters/generate`, 'POST', { tone: 'formal' }, userId, 'test-idempotency-key-ip-limit')).status, 429);
+    delete process.env.AI_IP_REQUESTS_PER_MINUTE;
     const replay = await request(`/applications/${jobId}/cover-letters/generate`, 'POST', {});
     assert.equal(replay.status, 200);
     assert.equal(versions.length, 1);

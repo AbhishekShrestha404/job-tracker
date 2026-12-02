@@ -9,6 +9,7 @@ import careerProfileRoutes from './routes/careerProfile.routes.js';
 import coverLetterRoutes from './routes/coverLetter.routes.js';
 import resumeRoutes from './routes/resume.routes.js';
 import aiPolicyRoutes from './routes/aiPolicy.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -50,12 +51,15 @@ app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/google', authLimiter);
 app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/auth/verification/send', authLimiter);
+app.use('/api/auth/verification/confirm', authLimiter);
 
 app.get('/api/health', (req, res) => {
     res.json({ status: 'ok' });
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/career-profile', careerProfileRoutes);
 app.use('/api/resumes', resumeRoutes);

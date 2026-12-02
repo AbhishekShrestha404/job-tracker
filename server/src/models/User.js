@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { canonicalEmail, normalizeEmail } from '../services/emailEligibility.js';
 
 const userSchema = new mongoose.Schema(
     {
@@ -17,6 +18,12 @@ const userSchema = new mongoose.Schema(
             trim: true,
             match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email'],
         },
+        canonicalEmail: { type: String, unique: true, sparse: true, select: false },
+        emailVerifiedAt: { type: Date, default: null },
+        emailVerificationToken: { type: String, select: false },
+        emailVerificationExpires: { type: Date, select: false },
+        emailVerificationSentAt: { type: Date, select: false },
+        aiAccessSuspendedAt: { type: Date, default: null },
         password: {
             type: String,
             required() { return !this.googleId; },
@@ -44,6 +51,10 @@ const userSchema = new mongoose.Schema(
 
 // Hash the password before saving, only if it changed
 userSchema.pre('save', async function () {
+    if (this.isModified('email')) {
+        this.email = normalizeEmail(this.email);
+        this.canonicalEmail = canonicalEmail(this.email);
+    }
     if (!this.isModified('password')) return;
     this.password = await bcrypt.hash(this.password, 12);
 });

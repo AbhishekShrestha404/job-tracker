@@ -57,6 +57,16 @@ Set `CLIENT_URL` in the server environment to the exact client origin. Local dev
 
 Create a **Web application** OAuth client in Google Cloud Console and add the client site's origin to **Authorized JavaScript origins** (for example `http://localhost:5173` and your Vercel domain). Set the same client ID as `GOOGLE_CLIENT_ID` on the server and `VITE_GOOGLE_CLIENT_ID` on the client. The client ID is public; never put a client secret in frontend variables. The server verifies each Google ID token and keeps Google accounts separate from existing password accounts with the same email.
 
+### AI eligibility and email verification
+
+Password accounts can use the app before email verification, but AI writing requires a verified address. Registration sends a single-use link that expires after 24 hours; Account settings can resend it after one minute. Configure server-only `RESEND_API_KEY` and `VERIFICATION_EMAIL_FROM` with a verified sending domain, plus `CLIENT_URL` for the link. Google accounts are marked verified only after Google's verified-email ID token is checked. Known disposable email domains are blocked for new accounts and AI access. Email addresses are trimmed and lowercased; Gmail/Googlemail dot and plus aliases share a canonical key. Account profile changes do not alter the user ID or monthly credit balance.
+
+Run `npm run db:init-ai-eligibility` from `server` against the intended database before deploying these changes. It backfills canonical email keys and creates the unique index. If two existing accounts collide, the command stops and reports their IDs; resolve the collision manually without merging credit balances automatically. This command needs database credentials and should be run once per database before rollout.
+
+For bot checks, configure `TURNSTILE_SECRET_KEY` and `TURNSTILE_ENABLED=true` on the server and `VITE_TURNSTILE_SITE_KEY` on the client, then deploy both. The client key is public; the secret stays on the server. The server verifies each login, registration, and Google sign-in token with Cloudflare, including action and hostname. Enable the switch only after both keys and `CLIENT_URL` are correct; enabled checks fail closed if validation is unavailable. Password reset keeps its separate SMTP setup.
+
+AI requires verified email and checks `AI_ALLOWED_USER_IDS` or the public release gate as before. Admins listed by MongoDB ID in server-only `AI_ADMIN_USER_IDS` can suspend or restore AI access with `PATCH /api/admin/users/:userId/ai-access` and JSON `{ "suspended": true }` or `false`, using their existing authenticated session. Suspensions do not erase saved letters or credits. `AI_IP_REQUESTS_PER_MINUTE` adds an IP quota to existing per-user and global quotas; stored quota keys contain a keyed hash rather than a raw address. Keep the public release gate closed until the provider and release requirements described below are met.
+
 ### Password recovery
 
 Set `SMTP_URL` and `MAIL_FROM` on the server, plus `CLIENT_URL` for reset links. `SMTP_URL` is a Nodemailer SMTP connection URL; encode special characters in usernames and passwords. Reset links expire after one hour and can be used once. Password changes and resets invalidate earlier sessions.

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import api from '../api/client';
 
 const AuthContext = createContext(null);
@@ -21,20 +21,26 @@ export function AuthProvider({ children }) {
         setUser(data.user);
     };
 
-    const login = async (email, password) => {
-        const { data } = await api.post('/auth/login', { email, password });
+    const login = async (email, password, turnstileToken) => {
+        const { data } = await api.post('/auth/login', { email, password, turnstileToken });
         handleAuth(data);
     };
 
-    const register = async (name, email, password) => {
-        const { data } = await api.post('/auth/register', { name, email, password });
+    const register = async (name, email, password, turnstileToken) => {
+        const { data } = await api.post('/auth/register', { name, email, password, turnstileToken });
+        handleAuth(data);
+        return data;
+    };
+
+    const googleLogin = async (credential, turnstileToken) => {
+        const { data } = await api.post('/auth/google', { credential, turnstileToken });
         handleAuth(data);
     };
 
-    const googleLogin = async (credential) => {
-        const { data } = await api.post('/auth/google', { credential });
-        handleAuth(data);
-    };
+    const refreshUser = useCallback(async () => {
+        const { data } = await api.get('/auth/me');
+        setUser(data.user);
+    }, []);
 
     const logout = async () => {
         await api.post('/auth/logout');
@@ -67,7 +73,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, googleLogin, logout, updateProfile, updateAvatar, deleteAvatar, changePassword, deleteAccount }}>
+        <AuthContext.Provider value={{ user, loading, login, register, googleLogin, refreshUser, logout, updateProfile, updateAvatar, deleteAvatar, changePassword, deleteAccount }}>
             {children}
         </AuthContext.Provider>
     );

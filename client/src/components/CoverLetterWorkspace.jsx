@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import './CoverLetterWorkspace.css';
 
 const physicalLocation = (value) => typeof value === 'string' &&
@@ -12,6 +13,7 @@ const initialForm = (job) => ({ jobTitle: job.role || '', companyName: job.compa
 const tones = ['professional', 'formal', 'confident', 'enthusiastic', 'conversational', 'creative'];
 
 export default function CoverLetterWorkspace({ application, aiEnabled, onClose }) {
+    const { user } = useAuth();
     const dialog = useRef(null);
     const closeButton = useRef(null);
     const resumeFileInput = useRef(null);
@@ -171,7 +173,9 @@ export default function CoverLetterWorkspace({ application, aiEnabled, onClose }
         <header className="letter-header"><div><h2 id="letter-title">Cover letter for {application.role}</h2><p>{application.company}</p></div><button ref={closeButton} className="details-close" type="button" onClick={close} aria-label="Close cover letter">×</button></header>
         {error && <p className="error" role="alert">{error}</p>}{message && <p className="board-notice" role="status">{message}</p>}
         {loading ? <p role="status">Loading cover letters…</p> : <>
-            {!aiEnabled && <p className="letter-credits" role="status">AI writing is unavailable for this account. Saved letters can still be read, edited, copied, and downloaded.</p>}
+            {!aiEnabled && <p className="letter-credits" role="status">{user.emailVerified === false
+                ? <>Verify your email in <Link to="/app/settings" onClick={onClose}>Account settings</Link> to use AI writing.</>
+                : user.aiAccessSuspended ? 'AI access is suspended for this account.' : 'AI writing is unavailable for this account.'} Saved letters can still be read, edited, copied, and downloaded.</p>}
             {aiEnabled && credits && <p className="letter-credits" role="status">{credits.remaining} of {credits.allocated} credits available.</p>}
             {active && aiEnabled && !policyCurrent && <div className="letter-notice"><p>Google Gemini will process the current draft, any selected resume text, and your revision instructions. Review AI output for errors. On an unpaid tier, use fictional test data only. <Link to="/privacy" target="_blank">Privacy Policy</Link></p><label><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> I understand and consent to this AI writing policy</label><button type="button" disabled={!accepted || busy} onClick={acceptPolicy}>Save consent</button></div>}
             {saved.length > 0 && <div className="letter-saved"><h3>Saved letters</h3><div>{saved.map((item, index) => <button key={item._id} type="button" onClick={() => loadSaved(item._id)} aria-current={active?._id === item._id ? 'true' : undefined}>{item.title || `Letter ${saved.length - index}`}</button>)}</div></div>}
