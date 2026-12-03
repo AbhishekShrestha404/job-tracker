@@ -27,7 +27,7 @@ export default function ForgotPassword() {
         {error && <p className="auth-form-error" role="alert">{error}</p>}
         {message ? <p role="status">{message}</p> : <form className="auth-form" onSubmit={submit}>
             <div className="auth-field"><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></div>
-            <button className="auth-submit" disabled={submitting}>{submitting ? 'Sending…' : 'Send reset link'}</button>
+            <button className="btn btn--primary auth-submit" disabled={submitting}>{submitting ? 'Sending…' : 'Send reset link'}</button>
         </form>}
         <p className="auth-switch"><Link to="/login">Back to log in</Link></p>
     </AuthLayout>;

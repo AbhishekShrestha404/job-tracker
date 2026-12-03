@@ -110,10 +110,10 @@ export default function Register() {
                 {error && <p className="auth-form-error" role="alert">{error}</p>}
                 {notice && <p className="board-notice" role="status">{notice}</p>}
                 <div className="auth-field"><label htmlFor="register-code">Verification code</label><input id="register-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} required /></div>
-                <button className="auth-submit" type="submit" disabled={submitting || code.length !== 6}>{submitting ? 'Verifying…' : 'Verify and create account'}</button>
+                <button className="btn btn--primary auth-submit" type="submit" disabled={submitting || code.length !== 6}>{submitting ? 'Verifying…' : 'Verify and create account'}</button>
                 <Turnstile onToken={setTurnstileToken} resetKey={challengeKey} />
-                <div className="auth-code-actions"><button type="button" disabled={submitting || (challengeRequired && !turnstileToken)} onClick={handleResend}>Resend code</button>
-                <button type="button" disabled={submitting} onClick={() => { sessionStorage.removeItem('pendingRegistrationEmail'); sessionStorage.removeItem('pendingRegistrationToken'); setPendingEmail(''); setRegistrationToken(''); setCode(''); setError(''); }}>Edit account details</button></div>
+                <div className="auth-code-actions"><button className="btn btn--ghost" type="button" disabled={submitting || (challengeRequired && !turnstileToken)} onClick={handleResend}>Resend code</button>
+                <button className="btn btn--ghost" type="button" disabled={submitting} onClick={() => { sessionStorage.removeItem('pendingRegistrationEmail'); sessionStorage.removeItem('pendingRegistrationToken'); setPendingEmail(''); setRegistrationToken(''); setCode(''); setError(''); }}>Edit account details</button></div>
             </form> : <>
             <form className="auth-form" onSubmit={handleSubmit}>
                 {error && <p className="auth-form-error" role="alert">{error}</p>}
@@ -124,11 +124,11 @@ export default function Register() {
                 <div className="auth-field"><label htmlFor="register-email">Email address</label><input id="register-email" type="email" name="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={handleChange} required /></div>
                 <div className="auth-field">
                     <label htmlFor="register-password">Password</label>
-                    <div className="auth-password-wrap"><input id="register-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={handleChange} minLength={8} required /><button className="auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+                    <div className="auth-password-wrap"><input id="register-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={handleChange} minLength={8} required /><button className="btn btn--ghost auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button></div>
                 </div>
                 <div className="auth-field"><label htmlFor="register-confirm-password">Confirm password</label><input id="register-confirm-password" type={showPassword ? 'text' : 'password'} name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={handleChange} minLength={8} required /></div>
                 <Turnstile onToken={setTurnstileToken} resetKey={challengeKey} />
-                <button className="auth-submit" type="submit" disabled={submitting || (challengeRequired && !turnstileToken)}>{submitting ? 'Sending code…' : 'Send verification code'}</button>
+                <button className="btn btn--primary auth-submit" type="submit" disabled={submitting || (challengeRequired && !turnstileToken)}>{submitting ? 'Sending code…' : 'Send verification code'}</button>
             </form>
             {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="auth-social"><span>or</span><GoogleSignIn text="signup_with" onCredential={handleGoogle} onError={setError} /></div>}
             </>}
