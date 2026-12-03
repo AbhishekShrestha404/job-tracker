@@ -14,7 +14,7 @@
         { "source": "/terms", "destination": "/terms/index.html" },
         {
             "source": "/api/:path*",
-            "destination": "https://job-tracker-egpn.onrender.com/api/:path*"
+            "destination": "https://jobtracker-backend-us.onrender.com/api/:path*"
         },
         {
             "source": "/(.*)",
