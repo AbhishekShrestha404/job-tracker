@@ -8,9 +8,9 @@
 
 .auth-layout * { box-sizing: border-box; }
 .auth-story { min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 32px clamp(30px, 5vw, 80px) 28px; background: var(--ink-900); color: var(--ink-0); }
-.auth-brand { display: inline-flex; align-items: center; align-self: flex-start; gap: 9px; color: inherit; text-decoration: none; font-size: 1.25rem; font-weight: 800; letter-spacing: -.05em; }
+.auth-brand { display: inline-flex; align-items: center; align-self: flex-start; gap: 9px; width: min(100%, 570px); margin-inline: auto; color: inherit; text-decoration: none; font-size: 1.25rem; font-weight: 800; letter-spacing: -.05em; }
 .auth-brand img { width: 40px; height: 40px; object-fit: contain; }
-.auth-story-content { width: min(100%, 570px); margin: auto 0; padding-block: 30px; }
+.auth-story-content { width: min(100%, 570px); margin: clamp(42px, 7vh, 96px) auto auto; }
 .auth-story-label { margin: 0 0 16px; color: var(--azure-200); font: 700 .8rem 'Courier New', Courier, monospace; }
 .auth-story h2 { max-width: 570px; margin: 0 0 18px; font-size: clamp(2.65rem, 4vw, 4.55rem); line-height: 1.05; letter-spacing: -.065em; }
 .auth-story-content > p:not(.auth-story-label) { max-width: 430px; margin: 0 0 28px; color: var(--ink-200); font-size: 1rem; line-height: 1.55; }
@@ -29,7 +29,7 @@
 .auth-story-dot.applied { background: var(--color-cta); }
 .auth-story-dot.interview { background: var(--status-interview); }
 .auth-story-step > span { flex: none; width: 30px; color: var(--color-cta-hover); font: 800 .78rem 'Courier New', Courier, monospace; }
-.auth-story-foot { margin: 0; color: var(--ink-400); font: .7rem 'Courier New', Courier, monospace; }
+.auth-story-foot { width: min(100%, 570px); margin: 12px auto 0; color: var(--ink-400); font: .7rem 'Courier New', Courier, monospace; }
 .auth-main { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 24px clamp(28px, 7vw, 96px); background: var(--ink-50); }
 .auth-mobile-brand { display: none; }
 .auth-panel { width: min(100%, 430px); }
@@ -66,6 +66,10 @@
 .auth-layout-register .auth-heading p { margin-bottom: 18px; }
 .auth-layout-register .auth-form { gap: 11px; }
 .auth-layout-register .auth-switch { margin-top: 17px; }
+
+@media (min-width: 1300px) {
+    .auth-brand, .auth-story-content, .auth-story-foot { position: relative; left: 24px; }
+}
 
 @media (max-width: 930px) {
     .auth-layout { grid-template-columns: minmax(0, .9fr) minmax(370px, 1fr); }
