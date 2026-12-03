@@ -6,7 +6,7 @@ A full-stack Kanban board for tracking job applications: statuses, deadlines, an
 **Demo login:** testing@gmail.com / test@1234
 > The API runs on a free tier and sleeps when idle, so the first load can take up to a minute.
 
-<img width="1536" height="856" alt="image" src="https://github.com/user-attachments/assets/875a8203-2b18-473c-b3b7-7e40efe9ede9" />
+<img width="1536" height="854" alt="image" src="https://github.com/user-attachments/assets/b4331572-c219-44ad-a2c6-0d5a6680f064" />
 
 
 ## Features
