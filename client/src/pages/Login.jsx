@@ -66,11 +66,11 @@ export default function Login() {
                     <label htmlFor="login-password">Password</label>
                     <div className="auth-password-wrap">
                         <input id="login-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={handleChange} required />
-                        <button className="auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button>
+                        <button className="btn btn--ghost auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button>
                     </div>
                 </div>
                 <Turnstile onToken={setTurnstileToken} resetKey={challengeKey} />
-                <button className="auth-submit" type="submit" disabled={submitting || (challengeRequired && !turnstileToken)}>{submitting ? 'Logging in…' : 'Log in'}</button>
+                <button className="btn btn--primary auth-submit" type="submit" disabled={submitting || (challengeRequired && !turnstileToken)}>{submitting ? 'Logging in…' : 'Log in'}</button>
             </form>
             <p className="auth-forgot"><Link to="/forgot-password">Forgot password?</Link></p>
             {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="auth-social"><span>or</span><GoogleSignIn onCredential={handleGoogle} onError={setError} /></div>}

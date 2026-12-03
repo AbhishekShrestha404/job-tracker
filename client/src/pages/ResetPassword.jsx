@@ -35,7 +35,7 @@ export default function ResetPassword() {
                 <form className="auth-form" onSubmit={submit}>
                     <div className="auth-field"><label htmlFor="new-password">New password</label><input id="new-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></div>
                     <div className="auth-field"><label htmlFor="confirm-password">Confirm password</label><input id="confirm-password" type="password" autoComplete="new-password" minLength={8} value={confirm} onChange={(event) => setConfirm(event.target.value)} required /></div>
-                    <button className="auth-submit" disabled={submitting}>{submitting ? 'Updating…' : 'Update password'}</button>
+                    <button className="btn btn--primary auth-submit" disabled={submitting}>{submitting ? 'Updating…' : 'Update password'}</button>
                 </form>}
         <p className="auth-switch"><Link to="/login">Back to log in</Link></p>
     </AuthLayout>;

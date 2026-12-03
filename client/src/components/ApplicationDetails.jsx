@@ -56,7 +56,7 @@ export default function ApplicationDetails({ application, onClose, onEdit, onDel
                         <h2 id="details-title">{application.role}</h2>
                         <p className="details-company">{application.company}</p>
                     </div>
-                    <button ref={closeButton} type="button" className="details-close" onClick={onClose} aria-label="Close application details" title="Close">×</button>
+                    <button ref={closeButton} type="button" className="btn btn--ghost details-close" onClick={onClose} aria-label="Close application details" title="Close">×</button>
                 </div>
 
                 {error && <p className="error" role="alert">{error}</p>}
@@ -90,9 +90,9 @@ export default function ApplicationDetails({ application, onClose, onEdit, onDel
                     <div><dt>Last updated</dt><dd>{formatTimestamp(application.updatedAt)}</dd></div>
                 </dl>
                 <div className="details-actions">
-                    <button type="button" onClick={() => onEdit(application)}>Edit application</button>
-                    <button type="button" onClick={() => onCoverLetter(application)}>{canGenerateCoverLetter ? 'Generate cover letter' : 'Cover letters'}</button>
-                    <button type="button" className="secondary" onClick={() => onDelete(application)}>Delete application</button>
+                    <button type="button" className="btn btn--secondary" onClick={() => onEdit(application)}>Edit application</button>
+                    <button type="button" className="btn btn--primary" onClick={() => onCoverLetter(application)}>{canGenerateCoverLetter ? 'Generate cover letter' : 'Cover letters'}</button>
+                    <button type="button" className="btn btn--danger" onClick={() => onDelete(application)}>Delete application</button>
                 </div>
             </section>
         </div>

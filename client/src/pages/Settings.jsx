@@ -62,8 +62,8 @@ export default function Settings() {
             <div className="settings-picture">
                 <span className="settings-picture-preview" aria-hidden="true"><span>{initials}</span>{user.avatarUrl && <img src={user.avatarUrl} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}</span>
                 <div className="settings-picture-details"><strong>Profile picture</strong><p>PNG, JPEG, or WebP · up to 1 MB</p><div className="settings-picture-actions">
-                    <label className="settings-picture-upload" htmlFor="account-picture" aria-disabled={busy}>Upload photo</label>
-                    {user.avatarUrl && <button className="settings-picture-remove" type="button" disabled={busy} onClick={async () => {
+                    <label className="btn btn--secondary settings-picture-upload" htmlFor="account-picture" aria-disabled={busy}>Upload photo</label>
+                    {user.avatarUrl && <button className="btn btn--danger settings-picture-remove" type="button" disabled={busy} onClick={async () => {
                         setBusy(true); setProfileMessage('');
                         try { await deleteAvatar(); setProfileMessage('Profile picture removed.'); }
                         catch (err) { setProfileMessage(err.response?.data?.message || 'Could not remove picture.'); }
@@ -71,17 +71,17 @@ export default function Settings() {
                     }}>Remove</button>}
                 </div></div>
                 <input id="account-picture" className="settings-picture-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={async (event) => {
-                const file = event.target.files?.[0]; if (!file) return;
-                setBusy(true); setProfileMessage('');
-                try { await updateAvatar(file); setProfileMessage('Profile picture updated.'); }
-                catch (err) { setProfileMessage(err.response?.data?.message || 'Could not upload picture.'); }
-                finally { setBusy(false); event.target.value = ''; }
-            }} />
+                    const file = event.target.files?.[0]; if (!file) return;
+                    setBusy(true); setProfileMessage('');
+                    try { await updateAvatar(file); setProfileMessage('Profile picture updated.'); }
+                    catch (err) { setProfileMessage(err.response?.data?.message || 'Could not upload picture.'); }
+                    finally { setBusy(false); event.target.value = ''; }
+                }} />
             </div>
             <form onSubmit={saveProfile}>
                 <label htmlFor="account-name">Name</label>
                 <input id="account-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={50} required />
-                <button disabled={busy}>Save name</button>
+                <button className="btn btn--primary" disabled={busy}>Save name</button>
             </form>
             {profileMessage && <p role="status">{profileMessage}</p>}
         </section>
@@ -90,7 +90,7 @@ export default function Settings() {
             <p>{user.emailVerified ? user.provider === 'google' ? 'Your email was verified when you signed in with Google.' : 'Your email is verified.'
                 : user.provider === 'google' ? 'Sign out and sign in with Google again to verify your email.'
                     : 'Verify your email to use AI writing. Check your inbox or request a link below.'}</p>
-            {!user.emailVerified && user.provider !== 'google' && <button type="button" disabled={busy} onClick={async () => {
+            {!user.emailVerified && user.provider !== 'google' && <button className="btn btn--secondary" type="button" disabled={busy} onClick={async () => {
                 setBusy(true); setVerificationMessage('');
                 try { const { data } = await api.post('/auth/verification/send'); setVerificationMessage(data.message); }
                 catch (error) { setVerificationMessage(error.response?.data?.message || 'Could not send verification email.'); }
@@ -107,7 +107,7 @@ export default function Settings() {
                 <input id="settings-new-password" type="password" autoComplete="new-password" minLength={8} value={passwords.next} onChange={(event) => setPasswords({ ...passwords, next: event.target.value })} required />
                 <label htmlFor="settings-confirm-password">Confirm new password</label>
                 <input id="settings-confirm-password" type="password" autoComplete="new-password" minLength={8} value={passwords.confirm} onChange={(event) => setPasswords({ ...passwords, confirm: event.target.value })} required />
-                <button disabled={busy}>Update password</button>
+                <button className="btn btn--primary" disabled={busy}>Update password</button>
             </form>
             {passwordMessage && <p role="status">{passwordMessage}</p>}
         </section>}
@@ -125,7 +125,7 @@ export default function Settings() {
                 </>}
                 <label htmlFor="delete-confirmation">Type DELETE to confirm</label>
                 <input id="delete-confirmation" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" required />
-                <button type="submit" disabled={busy || deleteConfirmation !== 'DELETE' || (user.provider === 'google' ? !googleCredential : !deletePassword)}>Delete account</button>
+                <button className="btn btn--danger" type="submit" disabled={busy || deleteConfirmation !== 'DELETE' || (user.provider === 'google' ? !googleCredential : !deletePassword)}>Delete account</button>
             </form>
             {deleteMessage && <p role="alert">{deleteMessage}</p>}
         </section>

@@ -137,7 +137,7 @@ export default function Dashboard() {
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
-                        <button onClick={() => setEditing({})}>New application</button>
+                        <button className="btn btn--primary" onClick={() => setEditing({})}>New application</button>
                     </div>
                 </div>
 

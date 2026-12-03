@@ -61,7 +61,7 @@ export default function Landing() {
         <div className="landing-shell landing-nav">
           <Brand />
           <button
-            className="landing-menu-toggle"
+            className="btn btn--ghost landing-menu-toggle"
             type="button"
             aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
             aria-controls="landing-navigation"
@@ -73,7 +73,7 @@ export default function Landing() {
           <nav id="landing-navigation" className={`landing-links${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
             <span className="landing-nav-spacer" />
             <Link to="/login" onClick={closeMenu}>Log in</Link>
-            <Link className="landing-button landing-button-small" to="/register" onClick={closeMenu}>Get started</Link>
+            <Link className="btn btn--primary landing-button landing-button-small" to="/register" onClick={closeMenu}>Get started</Link>
           </nav>
         </div>
       </header>
@@ -85,7 +85,7 @@ export default function Landing() {
             <h1 id="hero-title">Your next career move starts here.</h1>
             <p className="landing-lede">Organize applications, follow your progress, and keep the details that matter in one place.</p>
             <div className="landing-hero-actions">
-              <Link className="landing-button" to="/register">Get started for free</Link>
+              <Link className="btn btn--primary landing-button" to="/register">Get started for free</Link>
               <a className="landing-text-link" href="#features">Explore features <span aria-hidden="true">↓</span></a>
             </div>
             <p className="landing-hero-note">From the first saved role to the final decision.</p>
@@ -164,7 +164,7 @@ export default function Landing() {
         <section className="landing-final" aria-labelledby="final-title">
           <div className="landing-shell landing-final-inner">
             <div><h2 id="final-title">A better way to manage your job search.</h2><p>Bring your applications together and make the next step easier to see.</p></div>
-            <Link className="landing-button landing-button-light" to="/register">Get started for free</Link>
+            <Link className="btn btn--primary landing-button landing-button-light" to="/register">Get started for free</Link>
           </div>
         </section>
       </main>

@@ -137,8 +137,8 @@ export default function ApplicationForm({ application, onSave, onClose }) {
                     </label>
 
                     <div className="modal-actions">
-                        <button type="button" className="secondary" onClick={close}>Cancel</button>
-                        <button disabled={submitting}>
+                        <button type="button" className="btn btn--secondary" onClick={close}>Cancel</button>
+                        <button className="btn btn--primary" disabled={submitting}>
                             {submitting ? 'Saving…' : application ? 'Save changes' : 'Save application'}
                         </button>
                     </div>
